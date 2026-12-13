@@ -1,0 +1,58 @@
+---
+title: Linux 基础：终端、目录与权限
+published: 2026-09-13T02:05:45+08:00
+updated: 2026-12-13T21:48:00+08:00
+category: 学习笔记
+tags: [Linux, Shell, 文件系统, 权限, chmod]
+draft: false
+---
+
+import ChmodCalculatorDemo from './components/ChmodCalculatorDemo';
+
+不管是交叉编译 STM32 固件、调试嵌入式 Linux 开发板，还是远程连一台服务器，推开 Linux 大门最先面对的都是三件事：**终端与 Shell 的关系、目录树里东西都藏在哪、以及为什么动不动就提示 `Permission denied`。**
+
+## 终端、PTY 与 Shell 的关系
+
+很多人把黑框窗口统称为“终端”或“Shell”，其实它们分工很明确：
+
+- **终端模拟器（Terminal）**：你看到的图形窗口（如 Windows Terminal、VS Code 终端），负责收键盘输入、画屏幕字符。
+- **PTY / TTY**：操作系统内核提供的终端设备接口。串口调试板子时常见 `/dev/ttyUSB0`、`/dev/ttyS0`，SSH 登录则是伪终端 `/dev/pts/0`。
+- **Shell（如 Bash、Zsh）**：真正负责读懂你敲的命令、展开通配符（`*.c`）、处理重定向（`>`、`|`）并启动对应程序的**命令解释器**。
+
+## 一切皆文件：嵌入式最常打交道的目录
+
+Linux 没有 `C:\`、`D:\` 盘符，所有磁盘、串口、GPIO、内核状态都挂载在唯一的根目录 `/` 下：
+
+| 目录 | 存放内容 | 嵌入式开发高频场景 |
+|---|---|---|
+| `/dev` | **设备文件** | 串口 `/dev/ttyUSB0`、I2C `/dev/i2c-1`、块设备 `/dev/mmcblk0` |
+| `/proc` | **内核与进程虚拟文件** | 查 CPU 信息 `/proc/cpuinfo`、内存 `/proc/meminfo`、中断 `/proc/interrupts` |
+| `/sys` | **硬件驱动与总线属性** | 用户态操作 GPIO、PWM、LED（`/sys/class/gpio`） |
+| `/etc` | 系统与服务配置文件 | 网络配置、环境变量、开机启动项 |
+| `/home` & `/root` | 普通用户与管理员家目录 | 存放个人代码仓库与工具链配置 |
+| `/usr` & `/opt` | 用户程序与第三方工具 | 安装交叉编译工具链（如 `arm-none-eabi-gcc`） |
+| `/tmp` | 临时文件（重启常清空） | 存放构建中间产物与临时日志 |
+
+### 软链接 vs 硬链接
+
+- **软链接（`ln -s 源路径 链接名`）**：类似 Windows 快捷方式，指向路径字符串，可以跨文件系统、可以指向目录；源文件删掉后会失效（断链）。动态库版本管理（如 `libfoo.so -> libfoo.so.1.2`）全靠它。
+- **硬链接（`ln 源路径 链接名`）**：给同一个底层文件（inode）起第二个名字，删掉其中一个不影响另一个，不能跨分区也不能链接目录。
+
+## 用户与权限：彻底告别 `Permission denied`
+
+Linux 是严格的多用户系统，每个文件都绑定了**所有者（Owner）**、**所属组（Group）**和**其他人（Other）**三组权限，每组包含 **读（r=4）、写（w=2）、执行（x=1）** 三个位。
+
+动手勾选下面的权限计算器，30 秒就能把 `755`、`644`、`600` 记牢：
+
+<ChmodCalculatorDemo client:visible />
+
+日常高频命令就 4 条：
+
+```bash
+chmod +x flash.sh            # 给烧录脚本加上可执行权限
+chmod 600 ~/.ssh/id_ed25519  # SSH 私钥必须限制仅自己可读，否则 SSH 拒绝使用
+chown -R $USER:$USER ./build # 把目录归属权改回当前用户
+sudo usermod -aG dialout $USER # 把自己加入 dialout 组，解决打开 /dev/ttyUSB0 没权限
+```
+
+> **嵌入式开发常见坑**：在 Ubuntu/WSL 下连接 USB 转串口提示 `Permission denied: /dev/ttyUSB0`，不要每次都 `sudo` 跑串口工具，把自己加进 `dialout` 组（重新登录后生效）就能一劳永逸。

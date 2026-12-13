@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --hue: 245;
+  --radius-large: 1rem;
+  --primary: oklch(0.58 0.17 var(--hue));
+  --accent-2: oklch(0.62 0.14 205);
+  --page-bg: oklch(0.968 0.006 var(--hue));
+  --card-bg: rgba(255, 255, 255, 0.94);
+  --card-border: rgba(15, 23, 42, 0.07);
+  --card-shadow: 0 2px 12px -2px rgba(15, 23, 42, 0.05);
+  --btn-content: oklch(0.48 0.14 var(--hue));
+  --btn-regular-bg: oklch(0.945 0.02 var(--hue));
+  --btn-regular-bg-hover: oklch(0.90 0.045 var(--hue));
+  --btn-plain-bg-hover: oklch(0.94 0.018 var(--hue));
+  --line-divider: rgba(15, 23, 42, 0.08);
+  --text-90: rgba(15, 23, 42, 0.92);
+  --text-75: rgba(15, 23, 42, 0.72);
+  --text-50: rgba(15, 23, 42, 0.52);
+  --text-30: rgba(15, 23, 42, 0.36);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.38);
+  --dot-color: rgba(15, 23, 42, 0.06);
+  --aurora-1: oklch(0.75 0.13 245 / 0.18);
+  --aurora-2: oklch(0.78 0.12 195 / 0.15);
+  color-scheme: light;
+}
+
+:root.dark {
+  --primary: oklch(0.74 0.145 var(--hue));
+  --accent-2: oklch(0.75 0.12 200);
+  --page-bg: oklch(0.155 0.016 255);
+  --card-bg: oklch(0.215 0.018 255 / 0.92);
+  --card-border: rgba(255, 255, 255, 0.075);
+  --card-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.32);
+  --btn-content: oklch(0.78 0.11 var(--hue));
+  --btn-regular-bg: oklch(0.29 0.032 255);
+  --btn-regular-bg-hover: oklch(0.35 0.045 255);
+  --btn-plain-bg-hover: oklch(0.27 0.028 255);
+  --line-divider: rgba(255, 255, 255, 0.08);
+  --text-90: rgba(244, 246, 252, 0.93);
+  --text-75: rgba(226, 232, 245, 0.74);
+  --text-50: rgba(203, 213, 235, 0.52);
+  --text-30: rgba(203, 213, 235, 0.34);
+  --scrollbar-thumb: rgba(226, 232, 245, 0.2);
+  --scrollbar-thumb-hover: rgba(226, 232, 245, 0.36);
+  --dot-color: rgba(255, 255, 255, 0.055);
+  --aurora-1: oklch(0.62 0.16 250 / 0.20);
+  --aurora-2: oklch(0.65 0.14 200 / 0.14);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--page-bg);
+    color: var(--text-90);
+    font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  body {
+    background-color: var(--page-bg);
+    color: var(--text-90);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* 全局自定义细滚动条：透明轨道 + 半透明圆角滑块 */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  article :is(h1, h2, h3, h4) {
+    scroll-margin-top: 5.5rem;
+  }
+
+  ::selection {
+    background-color: oklch(0.74 0.145 var(--hue) / 0.28);
+  }
+}
+
+/* 现代纯 CSS 极光 + 微点阵顶部氛围背景（零图片体积、亮/暗通透） */
+.ambient-backdrop {
+  background-image:
+    radial-gradient(ellipse 65% 55% at 22% -5%, var(--aurora-1), transparent 70%),
+    radial-gradient(ellipse 55% 48% at 80% 0%, var(--aurora-2), transparent 68%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+}
+
+/* 通用实体浮动卡片 */
+.card-base {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-large);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: blur(8px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 隐藏滚动条但保留滚轮滚动（用于目录 TOC） */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.toc-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 18px), transparent 100%);
+}
+
+/* Shiki 双主题支持 */
+.astro-code,
+.astro-code span {
+  color: var(--shiki-light) !important;
+  background-color: var(--shiki-light-bg) !important;
+}
+
+.dark .astro-code,
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+.prose pre.astro-code {
+  position: relative;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line-divider);
+  padding: 0.95rem 1.1rem;
+  font-size: 13.5px;
+  line-height: 1.65;
+  overflow-x: auto;
+  margin: 1.25rem 0;
+}
+
+.prose :not(pre) > code {
+  border-radius: 0.375rem;
+  background-color: var(--btn-regular-bg);
+  color: var(--btn-content);
+  padding: 0.15rem 0.4rem;
+  font-size: 0.875em;
+  font-weight: 400;
+}
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+.prose table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+}
+
+.prose thead th {
+  background-color: var(--btn-regular-bg);
+  color: var(--text-90);
+  font-weight: 600;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--line-divider);
+  text-align: left;
+}
+
+.prose tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--line-divider);
+  vertical-align: top;
+}
+
+.prose {
+  line-height: 1.85;
+  color: var(--text-90);
+}
+
+.prose h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 2.25rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line-divider);
+}
+
+.prose h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.prose a {
+  color: var(--primary);
+  text-decoration: none;
+}
+.prose a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose blockquote {
+  border-left: 3px solid var(--primary);
+  background-color: var(--btn-regular-bg);
+  border-radius: 0 0.65rem 0.65rem 0;
+  padding: 0.35rem 1rem;
+  font-style: normal;
+  color: var(--text-75);
+}
+
+.code-copy-btn {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line-divider);
+  background-color: var(--card-bg);
+  color: var(--text-75);
+  cursor: pointer;
+  opacity: 0.78;
+  transition: all 0.15s ease;
+}
+.code-copy-btn:hover {
+  opacity: 1;
+  color: var(--primary);
+  border-color: var(--primary);
+}

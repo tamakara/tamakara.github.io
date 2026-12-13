@@ -1,0 +1,62 @@
+---
+title: Web 基础：Docker 容器开发入门
+published: 2026-09-14T02:48:40+08:00
+updated: 2026-12-13T21:50:00+08:00
+category: 学习笔记
+tags: [Docker, 容器, 开发环境]
+draft: false
+---
+
+开发中最让人头疼的一句话莫过于：**“在我电脑上明明能编过/跑通啊！”** 尤其是不同项目依赖不同版本的 `gcc`、Python、CMake 或数据库时，把宿主机环境装得一团糟非常难受。
+
+**Docker** 的核心价值，就是把“代码 + 依赖库 + 工具链 + 系统配置”打包成一个标准化的隔离盒子，在任何机器上跑起来表现完全一致。
+
+## 容器不是虚拟机，核心就 3 个概念
+
+和传统虚拟机（VMware / VirtualBox）虚拟出一整套硬件和独立操作系统内核不同，**Docker 容器直接共享宿主机的 Linux 内核**，只靠内核的 `Namespace`（隔离进程/网络/文件系统）和 `Cgroups`（限制 CPU/内存）做轻量级隔离，因此**秒级启动、几乎零性能损耗**。
+
+只需要分清 3 个词：
+1. **镜像（Image）**：只读的“安装盘/蓝图”（类似面向对象的**类**），比如 `ubuntu:24.04` 或装好交叉编译工具链的镜像。
+2. **容器（Container）**：镜像运行起来的活实例（类似**对象**），可随时创建、停止、销毁。
+3. **数据卷（Volume / Bind Mount）**：把宿主机目录挂载进容器（`-v`），保证容器删掉后你的代码和数据库文件依然安全留在宿主机上。
+
+## 开发者高频 6 条命令
+
+不用记几十个运维参数，日常跑测试环境（比如本机一键拉起一个 MQTT Broker 或 Redis）和统一编译环境，这 6 条命令覆盖 95% 的需求：
+
+```bash
+# 1. 拉取镜像
+docker pull eclipse-mosquitto:2
+
+# 2. 运行容器（-d 后台运行，-p 端口映射，-v 挂载本地目录）
+docker run -d --name mqtt -p 1883:1883 eclipse-mosquitto:2
+
+# 3. 交互式启动一个一次性编译环境，把当前代码目录挂进去（退出后自动删容器 --rm）
+docker run --rm -it -v "$PWD":/workspace -w /workspace ubuntu:24.04 bash
+
+# 4. 查看正在运行的容器（加 -a 看所有已停止的）
+docker ps
+
+# 5. 查看容器日志 / 进入运行中的容器终端
+docker logs -f mqtt
+docker exec -it mqtt sh
+
+# 6. 停止并删除容器
+docker stop mqtt && docker rm mqtt
+```
+
+## 极简 Dockerfile：把编译环境固化下来
+
+如果你和团队需要完全一致的 ARM 交叉编译环境，写一份不到 10 行的 `Dockerfile` 就能复现：
+
+```dockerfile
+FROM ubuntu:24.04
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc-arm-none-eabi cmake ninja-build git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+```
+
+执行 `docker build -t stm32-build:1.0 .` 打出镜像后，以后任何人只要挂载代码目录跑这个镜像，就能得到一模一样的编译结果，彻底告别“配环境配一天”。

@@ -1,0 +1,112 @@
+---
+import '@/styles/global.css';
+import { SITE } from '@/config';
+import Header from '@/components/Header.astro';
+import Footer from '@/components/Footer.astro';
+import SearchModal from '@/components/SearchModal.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  wide?: boolean;
+}
+
+const { title, description = SITE.description, wide = false } = Astro.props;
+const pageTitle = title ? `${title} · ${SITE.name}` : SITE.title;
+const maxWidthClass = wide ? 'max-w-[86rem]' : 'max-w-[75rem]';
+---
+
+<!doctype html>
+<html lang={SITE.lang} class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href="/favicon/favicon-light-32.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" href="/favicon/favicon-dark-32.png" media="(prefers-color-scheme: dark)" />
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+    <title>{pageTitle}</title>
+    <script is:inline>
+      (function () {
+        const stored = localStorage.getItem('theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = stored ? stored === 'dark' : prefersDark;
+        document.documentElement.classList.toggle('dark', isDark);
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen flex flex-col overflow-x-hidden">
+    <!-- 现代纯 CSS 极光 + 微点阵顶部氛围光（替代旧横幅图，清爽通透） -->
+    <div class="ambient-backdrop pointer-events-none fixed inset-x-0 top-0 z-0 h-[26rem] select-none"></div>
+
+    <Header maxWidthClass={maxWidthClass} />
+
+    <main class:list={['relative z-10 flex-1 mx-auto w-full px-3 sm:px-4 pt-6 sm:pt-8', maxWidthClass]}>
+      <slot />
+    </main>
+
+    <div class="relative z-10">
+      <Footer maxWidthClass={maxWidthClass} />
+    </div>
+
+    <SearchModal />
+
+    <!-- 快速回到顶部按钮（滚动超过 300px 后浮现；窄屏自动位于目录按钮正上方，互不遮挡） -->
+    <button
+      id="back-to-top-btn"
+      type="button"
+      title="回到顶部"
+      aria-label="回到顶部"
+      class="fixed bottom-20 right-5 lg:bottom-7 lg:right-7 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--card-border)] bg-[var(--card-bg)]/95 text-[var(--primary)] shadow-lg backdrop-blur-md hover:bg-[var(--btn-regular-bg)] active:scale-95 transition-all duration-200 opacity-0 pointer-events-none translate-y-2 cursor-pointer"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m18 15-6-6-6 6"></path>
+      </svg>
+    </button>
+
+    <script>
+      const toggleBtn = document.getElementById('theme-toggle-btn');
+      toggleBtn?.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        window.dispatchEvent(new CustomEvent('theme-changed', { detail: { isDark } }));
+      });
+
+      // 回到顶部按钮显隐与点击
+      const backToTopBtn = document.getElementById('back-to-top-btn');
+      if (backToTopBtn) {
+        const toggleVisibility = () => {
+          const show = window.scrollY > 300;
+          backToTopBtn.classList.toggle('opacity-0', !show);
+          backToTopBtn.classList.toggle('pointer-events-none', !show);
+          backToTopBtn.classList.toggle('translate-y-2', !show);
+        };
+        window.addEventListener('scroll', toggleVisibility, { passive: true });
+        toggleVisibility();
+        backToTopBtn.addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      document.querySelectorAll('pre.astro-code').forEach((pre) => {
+        if (pre.querySelector('.code-copy-btn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'code-copy-btn';
+        btn.textContent = '复制';
+        btn.addEventListener('click', async () => {
+          const code = pre.querySelector('code')?.textContent || '';
+          try {
+            await navigator.clipboard.writeText(code);
+            btn.textContent = '已复制';
+            setTimeout(() => (btn.textContent = '复制'), 1500);
+          } catch {
+            btn.textContent = '失败';
+            setTimeout(() => (btn.textContent = '复制'), 1500);
+          }
+        });
+        pre.appendChild(btn);
+      });
+    </script>
+  </body>
+</html>

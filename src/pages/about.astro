@@ -1,25 +1,53 @@
 ---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Sidebar from '@/components/Sidebar.astro';
+import { SITE } from '@/config';
+import { getPublishedPosts } from '@/utils/posts';
 
-import { getEntry, render } from "astro:content";
-import Markdown from "@components/misc/Markdown.astro";
-import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
-import MainGridLayout from "../layouts/MainGridLayout.astro";
-
-const aboutPost = await getEntry("spec", "about");
-
-if (!aboutPost) {
-	throw new Error("About page content not found");
+const posts = await getPublishedPosts();
+const categoryMap = new Map<string, number>();
+const tagMap = new Map<string, number>();
+for (const p of posts) {
+  categoryMap.set(p.category, (categoryMap.get(p.category) || 0) + 1);
+  for (const t of p.tags) tagMap.set(t, (tagMap.get(t) || 0) + 1);
 }
-
-const { Content } = await render(aboutPost);
+const categories = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
+const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
 ---
-<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
-        <div class="card-base z-10 px-9 py-6 relative w-full ">
-            <Markdown class="mt-2">
-                <Content />
-            </Markdown>
-        </div>
+
+<BaseLayout title="关于" description={`关于 ${SITE.author.name}`}>
+  <div class="flex flex-col-reverse lg:flex-row lg:items-start gap-5">
+    <Sidebar totalPosts={posts.length} categories={categories} tags={tags} />
+
+    <div class="card-base min-w-0 flex-1 px-6 py-7 sm:px-9 sm:py-8">
+      <div class="prose prose-zinc dark:prose-invert max-w-none">
+        <h1 class="mt-0!">关于我</h1>
+        <p>
+          你好，我是 <strong>{SITE.author.name}</strong>。{SITE.author.bio}
+        </p>
+
+        <h2>关于本站</h2>
+        <p>
+          这里是 <strong>{SITE.title}</strong>，用于记录学习笔记、嵌入式与系统开发实践、数学直觉以及个人思考。
+        </p>
+        <p>
+          本站采用 <strong>Astro 5 + MDX + React + Tailwind CSS</strong> 极简自建，纯静态构建并托管于 GitHub Pages，
+          保留了柔和的卡片式深色视觉风格，同时支持在文章正文里直接嵌入可交互的可视化小组件。
+        </p>
+
+        <h2>链接</h2>
+        <ul>
+          <li>
+            GitHub：
+            <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">
+              @tamakara
+            </a>
+          </li>
+          <li>
+            RSS 订阅：<a href="/rss.xml">/rss.xml</a>
+          </li>
+        </ul>
+      </div>
     </div>
-</MainGridLayout>
+  </div>
+</BaseLayout>

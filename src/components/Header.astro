@@ -1,0 +1,109 @@
+---
+import { SITE } from '@/config';
+
+interface Props {
+  maxWidthClass?: string;
+}
+
+const { maxWidthClass = 'max-w-[75rem]' } = Astro.props;
+const pathname = Astro.url.pathname;
+const navItems = [
+  { href: '/', label: '主页', match: (p: string) => p === '/' },
+  { href: '/archive', label: '归档', match: (p: string) => p.startsWith('/archive') },
+  { href: '/about', label: '关于', match: (p: string) => p.startsWith('/about') },
+];
+---
+
+<header class:list={['sticky top-0 z-40 mx-auto w-full px-3 sm:px-4', maxWidthClass]}>
+  <div
+    class="flex h-[4.25rem] items-center justify-between rounded-b-2xl border-x border-b border-[var(--card-border)] bg-[var(--card-bg)]/88 px-4 sm:px-6 shadow-sm backdrop-blur-md transition-colors"
+  >
+    <a
+      href="/"
+      class="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 font-bold tracking-tight text-[var(--primary)] hover:bg-[var(--btn-plain-bg-hover)] transition-colors"
+    >
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
+        <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+      </svg>
+      <span class="text-base">{SITE.name}</span>
+    </a>
+
+    <nav class="hidden sm:flex items-center gap-1" aria-label="主导航">
+      {navItems.map((item) => {
+        const active = item.match(pathname);
+        return (
+          <a
+            href={item.href}
+            class:list={[
+              'rounded-xl px-4 py-2 text-sm font-semibold transition-colors',
+              active
+                ? 'bg-[var(--btn-regular-bg)] text-[var(--primary)]'
+                : 'text-[var(--text-75)] hover:bg-[var(--btn-plain-bg-hover)] hover:text-[var(--primary)]',
+            ]}
+          >
+            {item.label}
+          </a>
+        );
+      })}
+    </nav>
+
+    <div class="flex items-center gap-1.5">
+      <!-- 移动端紧凑导航 -->
+      <nav class="flex sm:hidden items-center gap-0.5 mr-1" aria-label="移动导航">
+        {navItems.map((item) => {
+          const active = item.match(pathname);
+          return (
+            <a
+              href={item.href}
+              class:list={[
+                'rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors',
+                active
+                  ? 'bg-[var(--btn-regular-bg)] text-[var(--primary)]'
+                  : 'text-[var(--text-75)] hover:text-[var(--primary)]',
+              ]}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+
+      <button
+        id="open-search-btn"
+        type="button"
+        title="搜索文章 (Ctrl + K)"
+        aria-label="搜索文章"
+        class="flex items-center gap-2 rounded-xl bg-[var(--btn-regular-bg)]/80 hover:bg-[var(--btn-regular-bg-hover)] px-3 py-2 text-xs text-[var(--text-75)] hover:text-[var(--primary)] transition-colors cursor-pointer"
+      >
+        <svg class="h-4 w-4 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <span class="hidden md:inline">搜索</span>
+        <kbd class="hidden lg:inline-block rounded bg-[var(--card-bg)]/80 px-1.5 py-0.5 text-[10px] font-mono text-[var(--text-50)]">
+          Ctrl K
+        </kbd>
+      </button>
+
+      <button
+        id="theme-toggle-btn"
+        type="button"
+        title="切换浅色 / 深色模式"
+        aria-label="切换主题"
+        class="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-75)] hover:bg-[var(--btn-plain-bg-hover)] hover:text-[var(--primary)] transition-colors cursor-pointer"
+      >
+        <svg class="hidden dark:block h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path><path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg class="block dark:hidden h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>

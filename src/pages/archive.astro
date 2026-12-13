@@ -1,14 +1,72 @@
 ---
-import ArchivePanel from "@components/ArchivePanel.svelte";
-import I18nKey from "@i18n/i18nKey";
-import { i18n } from "@i18n/translation";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { getSortedPostsList } from "../utils/content-utils";
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Sidebar from '@/components/Sidebar.astro';
+import { formatDate, getPublishedPosts, type PostItem } from '@/utils/posts';
 
-const sortedPostsList = await getSortedPostsList();
+const posts = await getPublishedPosts();
+
+const categoryMap = new Map<string, number>();
+const tagMap = new Map<string, number>();
+const byYear = new Map<number, PostItem[]>();
+
+for (const p of posts) {
+  categoryMap.set(p.category, (categoryMap.get(p.category) || 0) + 1);
+  for (const t of p.tags) tagMap.set(t, (tagMap.get(t) || 0) + 1);
+  const y = p.published.getFullYear();
+  if (!byYear.has(y)) byYear.set(y, []);
+  byYear.get(y)!.push(p);
+}
+
+const categories = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
+const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
+const years = Array.from(byYear.entries()).sort((a, b) => b[0] - a[0]);
 ---
 
-<MainGridLayout title={i18n(I18nKey.archive)}>
-    <ArchivePanel sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>
-</MainGridLayout>
+<BaseLayout title="归档" description="按时间归档的所有文章">
+  <div class="flex flex-col-reverse lg:flex-row lg:items-start gap-5">
+    <Sidebar totalPosts={posts.length} categories={categories} tags={tags} />
 
+    <div class="card-base min-w-0 flex-1 px-6 py-7 sm:px-9 sm:py-8">
+      <header class="mb-7 border-b border-[var(--line-divider)] pb-5">
+        <h1 class="relative pl-4 text-2xl font-bold text-[var(--text-90)] before:absolute before:left-0 before:top-1.5 before:h-5 before:w-1 before:rounded-full before:bg-[var(--primary)]">
+          文章归档
+        </h1>
+        <p class="mt-1.5 pl-4 text-xs text-[var(--text-50)]">
+          共 {posts.length} 篇文章，按发布日期倒序排列。
+        </p>
+      </header>
+
+      <div class="space-y-9">
+        {years.map(([year, list]) => (
+          <section>
+            <div class="mb-3 flex items-center gap-3">
+              <span class="font-mono text-xl font-bold text-[var(--text-90)]">{year}</span>
+              <span class="h-2.5 w-2.5 rounded-full border-2 border-[var(--primary)]"></span>
+              <span class="text-xs text-[var(--text-50)]">{list.length} 篇</span>
+            </div>
+            <ul class="space-y-1">
+              {list.map((post) => (
+                <li>
+                  <a
+                    href={`/posts/${encodeURIComponent(post.slug)}/`}
+                    class="group flex items-baseline gap-4 rounded-xl px-3 py-2 hover:bg-[var(--btn-plain-bg-hover)] transition-colors"
+                  >
+                    <time class="shrink-0 font-mono text-xs text-[var(--text-50)]">
+                      {formatDate(post.published).slice(5)}
+                    </time>
+                    <span class="flex-1 text-sm font-medium text-[var(--text-90)] group-hover:text-[var(--primary)] truncate transition-colors">
+                      {post.title}
+                    </span>
+                    <span class="hidden sm:inline shrink-0 rounded-md bg-[var(--btn-regular-bg)] px-2 py-0.5 text-[11px] text-[var(--btn-content)]">
+                      {post.category}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</BaseLayout>

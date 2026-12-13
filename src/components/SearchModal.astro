@@ -1,0 +1,125 @@
+<div id="search-modal" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-4">
+  <div id="search-backdrop" class="fixed inset-0 bg-black/45 backdrop-blur-xs"></div>
+  <div class="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-2xl">
+    <div class="flex items-center gap-3 border-b border-[var(--line-divider)] px-4 py-3.5">
+      <svg class="h-4 w-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input
+        id="search-input"
+        type="text"
+        placeholder="搜索文章标题、标签、分类或正文关键词..."
+        autocomplete="off"
+        class="w-full bg-transparent text-sm text-[var(--text-90)] placeholder:text-[var(--text-50)] focus:outline-none"
+      />
+      <kbd class="rounded bg-[var(--btn-regular-bg)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--btn-content)]">ESC</kbd>
+    </div>
+    <div id="search-results" class="no-scrollbar max-h-[55vh] overflow-y-auto divide-y divide-[var(--line-divider)] p-2">
+      <p class="px-3 py-6 text-center text-xs text-zinc-400">输入关键词开始搜索</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  interface SearchItem {
+    slug: string;
+    title: string;
+    date: string;
+    category: string;
+    tags: string[];
+    excerpt: string;
+  }
+
+  let cache: SearchItem[] | null = null;
+
+  const modal = document.getElementById('search-modal');
+  const backdrop = document.getElementById('search-backdrop');
+  const openBtn = document.getElementById('open-search-btn');
+  const input = document.getElementById('search-input') as HTMLInputElement | null;
+  const resultsEl = document.getElementById('search-results');
+
+  async function loadIndex(): Promise<SearchItem[]> {
+    if (cache) return cache;
+    const res = await fetch('/search-index.json');
+    cache = await res.json();
+    return cache || [];
+  }
+
+  function escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderResults(items: SearchItem[], query: string) {
+    if (!resultsEl) return;
+    if (!query.trim()) {
+      resultsEl.innerHTML = `<p class="px-3 py-6 text-center text-xs text-zinc-400">输入关键词搜索 ${items.length} 篇文章</p>`;
+      return;
+    }
+
+    const q = query.trim().toLowerCase();
+    const matched = items.filter((item) => {
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.tags.some((t) => t.toLowerCase().includes(q)) ||
+        item.excerpt.toLowerCase().includes(q)
+      );
+    });
+
+    if (matched.length === 0) {
+      resultsEl.innerHTML = `<p class="px-3 py-6 text-center text-xs text-zinc-400">没有找到与 “${escapeHtml(query)}” 相关的文章</p>`;
+      return;
+    }
+
+    resultsEl.innerHTML = matched
+      .slice(0, 15)
+      .map(
+        (item) => `
+        <a href="/posts/${encodeURIComponent(item.slug)}/" class="block rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(item.title)}</span>
+            <span class="shrink-0 text-[11px] font-mono text-zinc-400">${escapeHtml(item.date)}</span>
+          </div>
+          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">${escapeHtml(item.excerpt)}</p>
+        </a>
+      `
+      )
+      .join('');
+  }
+
+  async function openSearch() {
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+    const items = await loadIndex();
+    renderResults(items, input?.value || '');
+    input?.focus();
+  }
+
+  function closeSearch() {
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  }
+
+  openBtn?.addEventListener('click', openSearch);
+  backdrop?.addEventListener('click', closeSearch);
+
+  input?.addEventListener('input', async () => {
+    const items = await loadIndex();
+    renderResults(items, input.value);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (modal?.classList.contains('hidden')) openSearch();
+      else closeSearch();
+    } else if (e.key === 'Escape') {
+      closeSearch();
+    }
+  });
+</script>

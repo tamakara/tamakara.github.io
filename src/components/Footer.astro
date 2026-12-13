@@ -1,21 +1,62 @@
 ---
+import { SITE } from '@/config';
 
-import { profileConfig } from "../config";
-import { url } from "../utils/url-utils";
+interface Props {
+  maxWidthClass?: string;
+}
 
-const currentYear = new Date().getFullYear();
+const { maxWidthClass = 'max-w-[75rem]' } = Astro.props;
+const year = new Date().getFullYear();
 ---
 
-<!--<div class="border-t border-[var(&#45;&#45;primary)] mx-16 border-dashed py-8 max-w-[var(&#45;&#45;page-width)] flex flex-col items-center justify-center px-6">-->
-<div class="transition border-t border-black/10 dark:border-white/15 my-10 border-dashed mx-32"></div>
-<!--<div class="transition bg-[oklch(92%_0.01_var(&#45;&#45;hue))] dark:bg-black rounded-2xl py-8 mt-4 mb-8 flex flex-col items-center justify-center px-6">-->
-<div class="transition border-dashed border-[oklch(85%_0.01_var(--hue))] dark:border-white/15 rounded-2xl mb-12 flex flex-col items-center justify-center px-6">
-    <div class="transition text-50 text-sm text-center">
-        &copy; <span id="copyright-year">{currentYear}</span> {profileConfig.name}. All Rights Reserved. /
-        <a class="transition link text-[var(--primary)] font-medium" target="_blank" href={url('rss.xml')}>RSS</a> /
-        <a class="transition link text-[var(--primary)] font-medium" target="_blank" href={url('sitemap-index.xml')}>Sitemap</a><br>
-        Powered by
-        <a class="transition link text-[var(--primary)] font-medium" target="_blank" href="https://astro.build">Astro</a> &
-        <a class="transition link text-[var(--primary)] font-medium" target="_blank" href="https://github.com/saicaca/fuwari">Fuwari</a>
+<footer class:list={['mx-auto mt-12 w-full px-3 sm:px-4 pb-8', maxWidthClass]}>
+  <div class="card-base px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-[var(--text-50)]">
+    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
+      <span>© {year} <strong class="font-medium text-[var(--text-75)]">{SITE.author.name}</strong></span>
+      <span class="opacity-40">·</span>
+      <span class="inline-flex items-center gap-1">
+        <span>已运行</span>
+        <span
+          id="site-uptime"
+          data-created-at={SITE.createdAt}
+          class="font-mono tabular-nums text-[var(--text-75)]"
+        >
+          -- 天 -- 时 -- 分 -- 秒
+        </span>
+      </span>
     </div>
-</div>
+
+    <div class="flex items-center gap-4">
+      <a href="/rss.xml" class="hover:text-[var(--primary)] transition-colors">RSS</a>
+      <a
+        href={SITE.author.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="hover:text-[var(--primary)] transition-colors"
+      >
+        GitHub
+      </a>
+      <span>Powered by Astro & MDX</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const el = document.getElementById('site-uptime');
+  if (el?.dataset.createdAt) {
+    const startMs = new Date(el.dataset.createdAt).getTime();
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    const update = () => {
+      const diffSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+      const days = Math.floor(diffSec / 86400);
+      const hours = Math.floor((diffSec % 86400) / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      const secs = diffSec % 60;
+      el.textContent = `${days} 天 ${pad(hours)} 时 ${pad(mins)} 分 ${pad(secs)} 秒`;
+    };
+
+    update();
+    setInterval(update, 1000);
+  }
+</script>

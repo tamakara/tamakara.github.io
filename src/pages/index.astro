@@ -1,0 +1,220 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Sidebar from '@/components/Sidebar.astro';
+import { formatDate, getPublishedPosts } from '@/utils/posts';
+
+const posts = await getPublishedPosts();
+
+const categoryMap = new Map<string, number>();
+const tagMap = new Map<string, number>();
+for (const p of posts) {
+  categoryMap.set(p.category, (categoryMap.get(p.category) || 0) + 1);
+  for (const t of p.tags) {
+    tagMap.set(t, (tagMap.get(t) || 0) + 1);
+  }
+}
+const categories = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
+const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
+---
+
+<BaseLayout>
+  <div class="flex flex-col-reverse lg:flex-row lg:items-start gap-5">
+    <!-- 左侧个人资料 + 分类 + 标签栏 -->
+    <Sidebar
+      totalPosts={posts.length}
+      categories={categories}
+      tags={tags}
+      interactiveFilter={true}
+    />
+
+    <!-- 右侧文章流（复刻 Fuwari 卡片视觉 + 自动正文摘要） -->
+    <section class="min-w-0 flex-1 space-y-4">
+      <!-- 筛选提示条（选中分类或标签时显示） -->
+      <div
+        id="active-filter-bar"
+        class="hidden card-base px-5 py-3 items-center justify-between text-sm"
+      >
+        <span class="text-[var(--text-75)]">
+          当前筛选：<strong id="active-filter-label" class="text-[var(--primary)]"></strong>
+        </span>
+        <button
+          id="clear-filter-btn"
+          type="button"
+          class="rounded-lg bg-[var(--btn-regular-bg)] hover:bg-[var(--btn-regular-bg-hover)] px-2.5 py-1 text-xs font-medium text-[var(--btn-content)] cursor-pointer"
+        >
+          显示全部
+        </button>
+      </div>
+
+      <div id="post-list" class="space-y-4">
+        {posts.map((post) => (
+          <article
+            data-category={post.category}
+            data-tags={post.tags.join(',')}
+            class="post-card card-base relative overflow-hidden group transition-all hover:border-[var(--primary)]/35"
+          >
+            <div class="pl-6 md:pl-9 pr-6 md:pr-[4.75rem] py-6 relative">
+              <!-- 标题 + 左侧主题色竖条 + 悬停右箭头 -->
+              <a
+                href={`/posts/${encodeURIComponent(post.slug)}/`}
+                class="relative block font-bold mb-3 text-xl sm:text-2xl text-[var(--text-90)] group-hover:text-[var(--primary)] transition-colors
+                  before:hidden md:before:block before:w-1 before:h-5 before:rounded-full before:bg-[var(--primary)]
+                  before:absolute before:top-1.5 before:-left-4"
+              >
+                <span>{post.title}</span>
+                <svg
+                  class="hidden md:inline-block h-6 w-6 ml-1 -translate-y-0.5 text-[var(--primary)] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m9 18 6-6-6-6"></path>
+                </svg>
+              </a>
+
+              <!-- 元数据行（Fuwari 图标胶囊风格） -->
+              <div class="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--text-50)]">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                      <path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path>
+                    </svg>
+                  </span>
+                  <time datetime={post.published.toISOString()} class="font-mono">
+                    {formatDate(post.published)}
+                  </time>
+                </span>
+
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                    </svg>
+                  </span>
+                  <span>{post.category}</span>
+                </span>
+
+                {post.tags.length > 0 && (
+                  <span class="hidden sm:inline-flex items-center gap-1.5">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">
+                      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 9h16"></path><path d="M4 15h16"></path>
+                        <path d="M10 3 8 21"></path><path d="M16 3l-2 18"></path>
+                      </svg>
+                    </span>
+                    <span class="space-x-1.5">
+                      {post.tags.slice(0, 3).map((tag, i) => (
+                        <>
+                          {i > 0 && <span class="opacity-40">/</span>}
+                          <span>{tag}</span>
+                        </>
+                      ))}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <!-- 自动从正文前段提取的摘要 -->
+              {post.excerpt && (
+                <p class="mb-3.5 text-sm leading-relaxed text-[var(--text-75)] line-clamp-2">
+                  {post.excerpt}
+                </p>
+              )}
+
+              <!-- 字数与阅读时间 -->
+              <div class="flex items-center gap-3 text-xs text-[var(--text-30)]">
+                <span>{post.words} 字</span>
+                <span>|</span>
+                <span>{post.minutes} 分钟</span>
+              </div>
+            </div>
+
+            <!-- 右侧经典 Fuwari 竖条进入按钮 -->
+            <a
+              href={`/posts/${encodeURIComponent(post.slug)}/`}
+              aria-label={`阅读：${post.title}`}
+              class="hidden md:flex items-center justify-center w-[3.25rem] absolute right-3 top-3 bottom-3 rounded-xl bg-[var(--btn-regular-bg)] hover:bg-[var(--btn-regular-bg-hover)] text-[var(--primary)] active:scale-95 transition-all"
+            >
+              <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m9 18 6-6-6-6"></path>
+              </svg>
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  const catButtons = document.querySelectorAll<HTMLButtonElement>('.cat-btn');
+  const tagButtons = document.querySelectorAll<HTMLButtonElement>('.tag-btn');
+  const cards = document.querySelectorAll<HTMLElement>('.post-card');
+  const filterBar = document.getElementById('active-filter-bar');
+  const filterLabel = document.getElementById('active-filter-label');
+  const clearBtn = document.getElementById('clear-filter-btn');
+
+  function applyFilter(type: 'ALL' | 'cat' | 'tag', value: string) {
+    cards.forEach((card) => {
+      let show = true;
+      if (type === 'cat') {
+        show = card.dataset.category === value;
+      } else if (type === 'tag') {
+        const list = (card.dataset.tags || '').split(',');
+        show = list.includes(value);
+      }
+      card.classList.toggle('hidden', !show);
+    });
+
+    catButtons.forEach((btn) => {
+      const isActive =
+        (type === 'ALL' && btn.dataset.cat === 'ALL') ||
+        (type === 'cat' && btn.dataset.cat === value);
+      btn.classList.toggle('bg-[var(--btn-regular-bg)]', isActive);
+      btn.classList.toggle('text-[var(--primary)]', isActive);
+      btn.classList.toggle('font-medium', isActive);
+      btn.classList.toggle('text-[var(--text-75)]', !isActive);
+    });
+
+    if (filterBar && filterLabel) {
+      if (type === 'ALL') {
+        filterBar.classList.add('hidden');
+        filterBar.classList.remove('flex');
+      } else {
+        filterLabel.textContent = type === 'cat' ? `分类：${value}` : `标签：#${value}`;
+        filterBar.classList.remove('hidden');
+        filterBar.classList.add('flex');
+      }
+    }
+  }
+
+  catButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.cat || 'ALL';
+      applyFilter(cat === 'ALL' ? 'ALL' : 'cat', cat);
+    });
+  });
+
+  tagButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tag = btn.dataset.tag || '';
+      if (tag) applyFilter('tag', tag);
+    });
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    applyFilter('ALL', 'ALL');
+    history.replaceState(null, '', '/');
+  });
+
+  // 支持从文章页点击分类/标签跳回主页时自动筛选
+  const params = new URLSearchParams(window.location.search);
+  const initCat = params.get('cat');
+  const initTag = params.get('tag');
+  if (initCat) applyFilter('cat', initCat);
+  else if (initTag) applyFilter('tag', initTag);
+</script>

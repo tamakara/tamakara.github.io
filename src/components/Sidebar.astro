@@ -1,0 +1,167 @@
+---
+import { SITE } from '@/config';
+
+interface Props {
+  totalPosts: number;
+  categories: [string, number][];
+  tags?: [string, number][];
+  interactiveFilter?: boolean;
+  compact?: boolean;
+  class?: string;
+}
+
+const {
+  totalPosts,
+  categories,
+  tags = [],
+  interactiveFilter = false,
+  compact = false,
+  class: extraClass = '',
+} = Astro.props;
+const visibleTags = compact ? [] : tags.slice(0, 18);
+---
+
+<aside
+  class:list={[
+    compact
+      ? 'w-full xl:w-[15.5rem] xl:sticky xl:top-22 xl:self-start xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto xl:pb-2 no-scrollbar'
+      : 'w-full lg:w-[17.5rem] lg:sticky lg:top-22 lg:self-start lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:pb-2 no-scrollbar',
+    'shrink-0 space-y-4',
+    extraClass,
+  ]}
+>
+  <!-- 个人资料卡片（Fuwari 经典风格） -->
+  <div class="card-base p-4">
+    <a
+      href="/about"
+      aria-label="关于我"
+      class="group block relative mx-auto max-w-[13rem] lg:max-w-none overflow-hidden rounded-xl mb-3.5 active:scale-[0.98] transition-transform"
+    >
+      <div class="absolute inset-0 z-10 flex items-center justify-center bg-black/0 group-hover:bg-black/25 transition-colors">
+        <svg class="h-8 w-8 text-white opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100 transition-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      <img
+        src={SITE.author.avatar}
+        alt={SITE.author.name}
+        class="w-full aspect-square object-cover"
+      />
+    </a>
+
+    <div class="px-1 text-center">
+      <div class="text-xl font-bold text-[var(--text-90)]">{SITE.author.name}</div>
+      <div class="mx-auto my-2 h-1 w-5 rounded-full bg-[var(--primary)]"></div>
+      <p class="text-sm leading-relaxed text-[var(--text-50)] mb-3.5">
+        {SITE.author.bio}
+      </p>
+
+      <div class="flex items-center justify-center gap-2">
+        <a
+          href={SITE.author.github}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="GitHub"
+          aria-label="GitHub"
+          class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--btn-regular-bg)] text-[var(--btn-content)] hover:bg-[var(--btn-regular-bg-hover)] active:scale-95 transition-all"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+          </svg>
+        </a>
+        <a
+          href="/rss.xml"
+          title="RSS 订阅"
+          aria-label="RSS 订阅"
+          class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--btn-regular-bg)] text-[var(--btn-content)] hover:bg-[var(--btn-regular-bg-hover)] active:scale-95 transition-all"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 11a9 9 0 0 1 9 9"></path>
+            <path d="M4 4a16 16 0 0 1 16 16"></path>
+            <circle cx="5" cy="19" r="1"></circle>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分类卡片 -->
+  <div class="card-base p-4">
+    <div class="mb-2.5 flex items-center gap-2 pl-1 text-base font-bold text-[var(--text-90)]">
+      <span class="h-4 w-1 rounded-full bg-[var(--primary)]"></span>
+      <span>分类</span>
+    </div>
+
+    <div class="space-y-1">
+      {interactiveFilter ? (
+        <>
+          <button
+            type="button"
+            data-cat="ALL"
+            class="cat-btn active flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium bg-[var(--btn-regular-bg)] text-[var(--primary)] transition-colors cursor-pointer"
+          >
+            <span>全部文章</span>
+            <span class="rounded-lg bg-[var(--card-bg)]/80 px-2 py-0.5 text-xs font-bold text-[var(--btn-content)]">
+              {totalPosts}
+            </span>
+          </button>
+          {categories.map(([cat, count]) => (
+            <button
+              type="button"
+              data-cat={cat}
+              class="cat-btn flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm text-[var(--text-75)] hover:bg-[var(--btn-plain-bg-hover)] hover:text-[var(--primary)] transition-colors cursor-pointer"
+            >
+              <span>{cat}</span>
+              <span class="rounded-lg bg-[var(--btn-regular-bg)] px-2 py-0.5 text-xs font-bold text-[var(--btn-content)]">
+                {count}
+              </span>
+            </button>
+          ))}
+        </>
+      ) : (
+        categories.map(([cat, count]) => (
+          <a
+            href={`/?cat=${encodeURIComponent(cat)}`}
+            class="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-[var(--text-75)] hover:bg-[var(--btn-plain-bg-hover)] hover:text-[var(--primary)] transition-colors"
+          >
+            <span>{cat}</span>
+            <span class="rounded-lg bg-[var(--btn-regular-bg)] px-2 py-0.5 text-xs font-bold text-[var(--btn-content)]">
+              {count}
+            </span>
+          </a>
+        ))
+      )}
+    </div>
+  </div>
+
+  <!-- 常用标签卡片（克制展示，避免 100+ 标签刷屏） -->
+  {visibleTags.length > 0 && (
+    <div class="card-base p-4">
+      <div class="mb-2.5 flex items-center gap-2 pl-1 text-base font-bold text-[var(--text-90)]">
+        <span class="h-4 w-1 rounded-full bg-[var(--primary)]"></span>
+        <span>标签</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        {visibleTags.map(([tag]) =>
+          interactiveFilter ? (
+            <button
+              type="button"
+              data-tag={tag}
+              class="tag-btn rounded-lg bg-[var(--btn-regular-bg)] hover:bg-[var(--btn-regular-bg-hover)] px-2.5 py-1 text-xs text-[var(--btn-content)] transition-colors cursor-pointer"
+            >
+              {tag}
+            </button>
+          ) : (
+            <a
+              href={`/?tag=${encodeURIComponent(tag)}`}
+              class="rounded-lg bg-[var(--btn-regular-bg)] hover:bg-[var(--btn-regular-bg-hover)] px-2.5 py-1 text-xs text-[var(--btn-content)] transition-colors"
+            >
+              {tag}
+            </a>
+          )
+        )}
+      </div>
+    </div>
+  )}
+</aside>

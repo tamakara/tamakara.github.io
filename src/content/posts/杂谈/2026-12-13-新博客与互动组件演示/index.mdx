@@ -1,0 +1,46 @@
+---
+title: 新博客与互动组件演示
+published: 2026-12-13T00:00:00+08:00
+category: 杂谈
+tags: [博客, Astro, MDX, 互动组件]
+draft: false
+---
+
+import RingBufferDemo from './components/RingBufferDemo';
+
+博客已从原先的 Fuwari 重主题重构为极简自建的 **Astro 5 + MDX + React + Tailwind CSS** 纯静态架构。本文既是新版博客的说明，也演示了如何在静态技术文章里直接嵌入可交互的小组件。
+
+## 为什么重构？
+
+相比传统的重主题静态博客，这套极简架构专门解决了几个日常写作和阅读痛点：
+
+1. **全尺寸目录体验**：宽屏下右侧粘性目录常驻并实时高亮当前章节；窄屏或小窗口下不再隐藏目录，文章顶部提供可折叠目录，右下角也有悬浮抽屉随时唤出。
+2. **告别手写摘要**：首页列表自动从文章正文开头清洗 Markdown/MDX 语法并截取自然句段作为摘要，写文章时不再需要操心 `description` 字段。
+3. **文件管理器天然有序**：所有文章统一按 `YYYY-MM-DD-文章标题.mdx` 命名，在文件夹里按名称排序即严格按时间排列，文件名与标题一一对应。
+4. **AI 时代的互动写作**：文章支持 `.mdx`，遇到抽象原理时可以直接让 AI 编写 React 可视化组件并嵌在对应段落。
+
+## 文章内嵌互动组件演示
+
+下面是一个直接嵌在正文里的 **环形缓冲区（Ring Buffer）** 交互小组件——页面依然是 100% 纯静态构建，只有滚动到这里时才会局部加载交互脚本（`client:visible`）：
+
+<RingBufferDemo client:visible />
+
+## 数学公式与代码高亮
+
+博客内置了 KaTeX 数学渲染与 Shiki 亮/暗双主题代码高亮，例如环形缓冲区写指针的回绕公式：
+
+$$
+\text{tail}_{\text{next}} = (\text{tail} + 1) \bmod N
+$$
+
+```c
+static inline bool ringbuf_push(ringbuf_t *rb, uint8_t byte) {
+    if (rb->count >= rb->capacity) return false;
+    rb->buf[rb->tail] = byte;
+    rb->tail = (rb->tail + 1) % rb->capacity;
+    rb->count++;
+    return true;
+}
+```
+
+后续只要把新笔记放进 `src/content/posts/YYYY-MM-DD-标题.mdx`，推送到 `main` 分支，GitHub Actions 就会自动完成静态构建并发布到 `tamakara.top`。
