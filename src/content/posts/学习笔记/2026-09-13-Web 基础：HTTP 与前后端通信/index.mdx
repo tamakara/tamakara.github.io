@@ -1,53 +1,95 @@
 ---
 title: Web 基础：HTTP 与前后端通信
 published: 2026-09-13T11:06:03+08:00
-updated: 2026-12-13T21:50:00+08:00
+updated: 2026-12-13T22:30:00+08:00
 category: 学习笔记
-tags: [Web, HTTP, REST, 反向代理]
+tags: [Web, HTTP, REST, CORS, Cookie, JWT, 反向代理]
 draft: false
 ---
 
-无论是浏览网页、调用在线接口，还是部署一个前后端分离的应用，底层核心都绕不开 HTTP 协议与 Web 服务架构。本文把 Web 通信最核心的知识骨架梳理清楚。
+无论是浏览普通网页、开发前后端分离的应用，还是调用第三方云端接口，现代 Web 开发最核心的底座都离不开 **HTTP 报文语义、前后端协作模式、身份认证、跨域规则与反向代理**。本文把这套最常用的 Web 通信知识框架完整梳理清楚。
 
-## 一次 HTTP 请求长什么样？
+## 一次 HTTP 请求与响应的完整结构
 
-HTTP 是纯文本（HTTP/2 之后二进制帧化，但语义不变）的**请求-响应**协议，结构非常直观：
+HTTP 采用直观的**请求-响应（Request-Response）**模型。无论是请求还是响应，都由 **起始行 + 若干头部字段（Headers）+ 空行 + 可选消息体（Body）** 四部分构成：
 
 ```http
-POST /api/v1/articles HTTP/1.1
+POST /api/v1/articles?draft=false HTTP/1.1
 Host: api.example.com
 Content-Type: application/json
-Authorization: Bearer <token>
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
 
-{"title": "Hello HTTP", "published": true}
+{"title": "Hello HTTP", "tags": ["Web", "HTTP"]}
 ```
 
-对应的服务端响应由 **状态行 + 响应头 + 响应体** 组成：
+服务端处理后返回标准响应：
 
 ```http
-HTTP/1.1 200 OK
-Content-Type: application/json
+HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
 
-{"code": 0, "msg": "ok"}
+{"code": 0, "data": {"id": 1024}}
 ```
 
-## 现代前后端分离与 REST API
+### 日常必须认识的高频 Header
 
-早期网页靠后端把 HTML 拼好直接返回；现代 Web 普遍采用 **前后端分离**：
-- **前端（浏览器）**：负责界面渲染与交互（静态 HTML/CSS/JS，可直接托管在静态站点平台或 CDN 上）。
-- **后端（API 服务）**：只负责读写数据和业务逻辑，通过 **JSON 格式的 HTTP 接口** 与前端或其他客户端通信。
-- **常见接口风格（REST）**：用 URL 表示资源、用 HTTP 方法表示动作——`GET /articles` 查列表、`POST /articles` 新建、`PUT /articles/1` 修改、`DELETE /articles/1` 删除。
+| Header | 方向 | 核心作用 |
+|---|---|---|
+| `Content-Type` | 请求/响应 | 说明 Body 的格式，如 `application/json`、`multipart/form-data`（上传文件）、`text/html` |
+| `Accept` | 请求 | 告诉服务端客户端期望接收什么格式的响应 |
+| `Authorization` | 请求 | 携带身份凭证（如 `Bearer <JWT>`） |
+| `Cookie` / `Set-Cookie` | 请求/响应 | 服务端下发、浏览器自动随同域请求带回的小段状态数据 |
+| `Cache-Control` | 请求/响应 | 控制浏览器与 CDN 缓存策略（如 `max-age=3600`、`no-cache`、`no-store`） |
+| `ETag` / `If-None-Match` | 响应/请求 | 协商缓存指纹：内容未变时服务端直接回 `304 Not Modified`，省去重复下载 |
 
-## 静态服务器与反向代理（Nginx 概念）
+## 前后端分离与 RESTful API 规范
 
-线上部署网站时，浏览器请求往往不直接打到业务程序，而是先经过一层 **反向代理（如 Nginx）**，它主要干三件事：
+早期网站由后端模板引擎把 HTML 拼好直接发给浏览器（SSR）；现代 Web 项目大多采用 **前后端分离** 或混合渲染架构：
+- **前端（客户端）**：负责界面展示、路由切换与用户交互（静态 HTML/CSS/JS，可直接托管在 CDN 或静态托管平台）。
+- **后端（API 服务）**：专注数据持久化、权限校验与业务逻辑，通过 **JSON 格式的 HTTP 接口** 对外提供能力。
 
-1. **静态资源托管**：直接把 HTML/JS/图片极速返回给浏览器。
-2. **反向代理与路由分发**：把 `/api/*` 的请求悄悄转发给内网的后端程序，对外统一暴露一个 `80/443` 端口（顺便解决前端跨域 CORS 问题）。
-3. **HTTPS 证书卸载**：在入口统一处理 TLS 加密解密，内部业务程序只需跑明文 HTTP。
+**REST（表征状态转移）** 是最普及的 API 设计风格——用 **URL 名词表示资源**，用 **HTTP 方法表示动作**，用 **状态码表示结果**：
 
-## HTTP 接口调试小贴士
+| HTTP 方法 | URL 示例 | 语义 |
+|---|---|---|
+| `GET` | `/api/v1/articles` | 获取文章列表（支持 `?page=1&size=20` 分页查询） |
+| `GET` | `/api/v1/articles/42` | 获取编号为 42 的单篇文章详情 |
+| `POST` | `/api/v1/articles` | 新建一篇文章（数据放在请求体 JSON 中） |
+| `PUT` / `PATCH` | `/api/v1/articles/42` | 完整替换（`PUT`）或局部更新（`PATCH`）文章 42 |
+| `DELETE` | `/api/v1/articles/42` | 删除文章 42 |
 
-- **先用工具测通接口**：联调前先用 `curl -v` 或 Postman 验证请求头、状态码与 JSON 格式，能快速分清是客户端构造有误还是服务端异常。
-- **善用浏览器开发者工具**：按 `F12` 打开 Network 面板，可以直接查看每一次请求的 Header、Payload、响应耗时与跨域（CORS）报错原因。
-- **大文件与断点续传**：下载大文件时可以通过请求头 `Range: bytes=0-4095` 实现分片拉取与断点续传。
+## 身份认证：Cookie + Session vs Token (JWT)
+
+HTTP 协议本身是**无状态**的，为了让服务器认出“这条请求来自刚刚登录过的用户”，主流有两种方案：
+
+1. **Cookie + Session（服务端存状态）**：
+   - 用户登录成功后，服务端在内存/Redis 里创建一条 `Session`，只把随机的 `session_id` 通过 `Set-Cookie` 写进浏览器；
+   - 浏览器后续访问同域接口时自动携带该 Cookie，服务端查 Session 表确认身份；
+   - **优点**：服务端随时可主动踢人下线（删掉 Session 即可）；**注意**：务必为 Cookie 加上 `HttpOnly`（防 XSS 窃取）、`Secure`（仅 HTTPS 传输）和 `SameSite`（防 CSRF 攻击）。
+2. **Token / JWT（无状态自包含凭证）**：
+   - 登录成功后，服务端把用户 ID、角色、过期时间做 Base64 编码并用密钥签名，拼成 `Header.Payload.Signature` 三段字符串返回给前端；
+   - 前端把 JWT 放在请求头 `Authorization: Bearer <token>` 中发送，服务端直接验签即可识别身份，无需查库；
+   - **注意**：JWT 的 Payload 只是 Base64 编码而非加密，**绝不能在里面放密码等敏感信息**；且签发后在过期前难以单方面吊销，通常需要配合短有效期 + Refresh Token 使用。
+
+## 浏览器同源策略与 CORS 跨域
+
+前端联调时最常碰到的报错之一就是 `blocked by CORS policy`。理解它只需要抓住两点：
+
+- **什么是同源？**：两个 URL 必须 **协议 + 域名 + 端口** 三者完全一致才算同源（例如 `http://localhost:3000` 请求 `http://localhost:8080` 就属于跨域）。
+- **同源策略（SOP）** 是**浏览器的安全限制**（`curl` 或后端之间发请求不存在跨域问题），防止恶意网页偷偷读取你在其他网站的登录数据。
+- **CORS（跨源资源共享）**：由**后端**通过响应头明确声明“我允许哪些来源访问我”，核心头包括 `Access-Control-Allow-Origin`、`Access-Control-Allow-Methods`、`Access-Control-Allow-Headers`。对于带自定义头或非简单请求的 `POST`/`PUT`/`DELETE`，浏览器会先发一次 **`OPTIONS` 预检请求（Preflight）** 询问权限，通过后再发正式请求。
+
+## 静态资源托管与反向代理（Nginx 核心角色）
+
+正式上线 Web 应用时，用户的浏览器请求通常不会直接打到后端业务进程，而是先经过一层 **反向代理服务器（如 Nginx、Caddy）**：
+
+1. **静态资源极速托管**：HTML、CSS、JS、图片等静态文件直接由 Nginx 高效返回，并自动开启 Gzip/Brotli 压缩与强缓存。
+2. **反向代理与统一入口**：把 `/` 指向前端静态目录，把 `/api/*` 转发给内网的后端服务（如 `127.0.0.1:8080`）。对外只暴露一个域名和 `80/443` 端口，既隐藏了内网端口，也顺带让前后端天然同源、省去跨域配置。
+3. **HTTPS 证书卸载与负载均衡**：在入口统一配置 TLS 证书完成加密解密，并可将高并发流量按策略分发给多台后端实例。
+
+## 实用接口调试技巧
+
+- **命令行先测通（`curl`）**：联调前先用 `curl -v -X POST -H "Content-Type: application/json" -d '{"key":"val"}' http://localhost:8080/api/test` 验证接口，能立刻区分是前端代码问题还是后端接口异常。
+- **浏览器 DevTools（F12 → Network）**：直接查看每次请求的完整 Header、Payload、响应体与瀑布流耗时；选中某条请求右键 **Copy as cURL**，还能一键复制到终端复现。
+- **大文件分片与断点续传**：下载大文件时可通过请求头 `Range: bytes=0-1048575` 请求指定字节区间，服务端返回 `206 Partial Content` 即可实现多线程分片下载与断点续传。

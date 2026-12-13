@@ -57,18 +57,22 @@ const maxWidthClass = 'max-w-[80rem]';
 
     <SearchModal />
 
-    <!-- 快速回到顶部按钮（滚动超过 300px 后浮现；窄屏自动位于目录按钮正上方，互不遮挡） -->
-    <button
-      id="back-to-top-btn"
-      type="button"
-      title="回到顶部"
-      aria-label="回到顶部"
-      class="fixed bottom-20 right-5 xl:bottom-7 xl:right-7 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--card-border)] bg-[var(--card-bg)]/95 text-[var(--primary)] shadow-lg backdrop-blur-md hover:bg-[var(--btn-regular-bg)] active:scale-95 transition-all duration-200 opacity-0 pointer-events-none translate-y-2 cursor-pointer"
-    >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m18 15-6-6-6 6"></path>
-      </svg>
-    </button>
+    <!-- 快速回到顶部按钮（对齐主内容区/文章卡片右下角，滚动超过 300px 后浮现） -->
+    <div class="pointer-events-none fixed inset-x-0 bottom-6 z-40">
+      <div class:list={['mx-auto flex w-full justify-end px-6 sm:px-8', maxWidthClass]}>
+        <button
+          id="back-to-top-btn"
+          type="button"
+          title="回到顶部"
+          aria-label="回到顶部"
+          class="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--card-border)] bg-[var(--card-bg)]/95 text-[var(--primary)] shadow-lg backdrop-blur-md hover:bg-[var(--btn-regular-bg)] active:scale-95 transition-all duration-200 opacity-0 pointer-events-none translate-y-2 cursor-pointer"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m18 15-6-6-6 6"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
 
     <script>
       const toggleBtn = document.getElementById('theme-toggle-btn');
@@ -85,6 +89,7 @@ const maxWidthClass = 'max-w-[80rem]';
           const show = window.scrollY > 300;
           backToTopBtn.classList.toggle('opacity-0', !show);
           backToTopBtn.classList.toggle('pointer-events-none', !show);
+          backToTopBtn.classList.toggle('pointer-events-auto', show);
           backToTopBtn.classList.toggle('translate-y-2', !show);
         };
         window.addEventListener('scroll', toggleVisibility, { passive: true });

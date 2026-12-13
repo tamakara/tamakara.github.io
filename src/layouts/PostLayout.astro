@@ -93,8 +93,8 @@ const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
         )}
       </header>
 
-      <!-- 窄屏/小窗目录 -->
-      <TableOfContents headings={headings} variant="mobile" />
+      <!-- 统一文章顶部目录（全尺寸一致，默认展开且支持一键折叠） -->
+      <TableOfContents headings={headings} />
 
       <!-- 正文 Markdown / MDX 内容 -->
       <div class="prose prose-zinc dark:prose-invert max-w-none prose-img:rounded-xl">
@@ -142,8 +142,5 @@ const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
 
       <Giscus />
     </article>
-
-    <!-- 宽屏右侧独立实体卡片目录（无滚动条、吸顶跟随） -->
-    <TableOfContents headings={headings} variant="desktop" />
   </div>
 </BaseLayout>

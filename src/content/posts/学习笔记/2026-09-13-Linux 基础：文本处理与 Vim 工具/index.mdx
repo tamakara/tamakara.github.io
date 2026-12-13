@@ -1,62 +1,133 @@
 ---
 title: Linux 基础：文本处理与 Vim 工具
 published: 2026-09-13T02:11:15+08:00
-updated: 2026-12-13T21:48:00+08:00
+updated: 2026-12-13T22:30:00+08:00
 category: 学习笔记
-tags: [Linux, Vim, grep, 管道, 文本处理]
+tags: [Linux, Vim, grep, find, sed, awk, 管道]
 draft: false
 ---
 
 import VimModeDemo from './components/VimModeDemo';
 
-在 Linux 命令行下写代码或排查系统日志时，很多时候没有图形界面。掌握**重定向与管道**、**高频检索三板斧**和 **Vim 基础操作**，就能从容应对绝大多数日常开发场景。
+Unix 哲学有一条极其经典的设计原则：**“每个程序只做好一件事，并且让它们都能通过纯文本流互相组合。”** 在 Linux 命令行下检索代码、分析海量日志、批量修改配置时，只要掌握**重定向与管道**、**文本处理四件套（`grep` / `find` / `sed` / `awk`）**以及 **Vim 基础操作**，效率往往远超图形界面手工操作。
 
-## 输入输出重定向与管道
+## 标准流、重定向与管道
 
-每个 Linux 进程默认打开 3 个标准流：**标准输入 `0`（stdin）**、**标准输出 `1`（stdout）**、**标准错误 `2`（stderr）**。
+在 Linux 中，每个进程启动后默认都会打开 3 个标准文件描述符（File Descriptor）：
+- **`0`（stdin）**：标准输入，默认来自键盘；
+- **`1`（stdout）**：标准输出，默认打印到终端屏幕；
+- **`2`（stderr）**：标准错误，默认也打印到终端屏幕，但与标准输出走独立通道，方便单独记录报错。
+
+利用重定向符号可以自由改变数据流向，而管道 `|` 则把前一条命令的 `stdout` 直接喂给下一条命令的 `stdin`：
 
 ```bash
-make > build.log 2>&1          # 把正常输出和编译报错一起写入 build.log
-./app | tee run.log            # 屏幕实时看日志，同时顺手保存一份到 run.log
-dmesg | grep -i usb | tail -20 # 管道串联：查内核日志 → 过滤 usb → 看最后 20 行
+# 基础重定向
+cmd > out.log                  # 标准输出覆盖写入文件（>> 为追加）
+cmd 2> err.log                 # 仅把标准错误写入 err.log
+cmd > all.log 2>&1             # 把标准错误合并进标准输出，一起写入 all.log（Bash 也可简写 &> all.log）
+cmd > /dev/null 2>&1           # 丢弃所有输出（静默运行）
+
+# 管道与分流
+./server | tee run.log         # 屏幕实时查看输出的同时，顺手保存一份到 run.log
+dmesg | grep -i error | tail -n 20  # 查内核日志 → 过滤 error → 只看最后 20 行
 ```
 
-## 检索与文本处理高频套路
+## 检索与文本处理四件套
 
-不必死背复杂参数，记住每个工具最顺手的 1~2 个用法即可：
+不需要死记几十个生僻开关，把下面每个工具最常用的高频组合用熟，就能解决绝大多数日常排查和批处理需求。
 
-- **`grep`（按内容搜代码/日志）**：
-  ```bash
-  grep -rn "handleRequest" ./src/          # 递归搜索并显示行号
-  grep -iE "error|warn" run.log            # 忽略大小写同时匹配多个关键字
-  ```
-- **`find`（按文件名/属性找文件）**：
-  ```bash
-  find . -name "*.h"                       # 找所有头文件
-  find . -type f -size +10M                # 找大于 10MB 的大文件
-  ```
-- **`sed` & `awk`（轻量替换与取列）**：
-  ```bash
-  sed -i 's/DEBUG=1/DEBUG=0/g' config.mk   # 原地替换配置项
-  ps aux | awk '{print $2, $11}'           # 只提取第 2 列 PID 和第 11 列命令名
-  ```
+### 1. `grep`：按内容检索代码与日志
+
+```bash
+grep -rn "handleRequest" ./src/          # -r 递归搜索目录，-n 显示行号
+grep -iE "error|timeout|panic" app.log   # -i 忽略大小写，-E 启用扩展正则同时匹配多关键字
+grep -C 3 "Exception" app.log            # 显示匹配行及前后各 3 行上下文（-A 后几行 / -B 前几行）
+grep -v "^#" /etc/ssh/sshd_config        # -v 反向过滤，跳过所有以 # 开头的注释行
+```
+
+### 2. `find`：按文件名、类型、大小或时间找文件
+
+```bash
+find . -name "*.ts"                      # 按通配符找文件（-iname 忽略大小写）
+find /var/log -type f -size +50M         # 找大于 50MB 的普通文件
+find . -type f -mtime -1                 # 找最近 24 小时内修改过的文件
+find . -name "*.tmp" -delete             # 找到后直接安全删除（建议先不加 -delete 预览结果）
+find . -name "*.c" -print0 | xargs -0 wc -l  # 配合 xargs 统计所有 C 源码行数（-0 防止空格文件名出错）
+```
+
+### 3. `sed`：流式文本替换与行编辑
+
+`sed` 擅长按行号截取或批量替换文本，不加 `-i` 时只预览输出、不改动原文件（非常安全）：
+
+```bash
+sed -n '10,25p' app.log                  # 只打印第 10 到 25 行
+sed 's/http:/https:/g' urls.txt          # 预览把每行所有的 http: 替换成 https:
+sed -i 's/DEBUG=true/DEBUG=false/g' .env # -i 原地修改文件（macOS 需写 sed -i ''）
+sed '/^$/d' notes.txt                    # 删除所有空行
+```
+
+### 4. `awk`：按列切分、过滤与统计
+
+面对空格、制表符或逗号分隔的结构化日志/表格，`awk` 是最顺手的单行分析神器（`$0` 表示整行，`$1`、`$2`... 表示第 1、2 列，`$NF` 表示最后一列）：
+
+```bash
+ps aux | awk '{print $2, $3, $11}'                # 提取进程 PID、CPU 占比和命令名
+awk -F: '{print $1, $7}' /etc/passwd              # -F 指定冒号为分隔符，查看所有用户及登录 Shell
+awk '$9 == 500 {count++} END {print count}' access.log  # 统计 Nginx 日志中状态码为 500 的请求数
+```
+
+### 5. 高频小组合：排序、去重与统计
+
+统计日志里访问次数最多的 Top 10 IP，是命令行组合威力的经典范例：
+
+```bash
+awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -n 10
+```
+
+拆解一下每一步：`awk` 取第一列 IP → `sort` 排序让相同 IP 挨在一起 → `uniq -c` 合并去重并计数 → `sort -nr` 按数字降序排列 → `head -n 10` 取前 10 条。
 
 ## Vim：终端下的高效编辑器
 
-日常写大型项目当然可以用 VS Code 或各类 IDE，但一旦通过 SSH 登录远程 Linux 服务器改个配置文件或查看日志，终端里往往只有 `vi`/`vim`。
+日常写大型项目当然可以用 VS Code 或各类现代 IDE，但一旦通过 SSH 登录远程 Linux 服务器修改配置文件或快速翻看日志，终端里往往只有 `vi`/`vim`。
 
-Vim 的精髓在于**模式分离**，点一点下面四个模式建立肌肉记忆：
+Vim 与普通编辑器最大的区别在于**模式分离**：键盘在默认状态下不是用来打字的，而是用来高速移动光标、删除、复制与跳转的命令面板。点击下方四个模式熟悉核心按键流转：
 
 <VimModeDemo client:visible />
 
-## 软件包管理速览
+### 真正高频的“保命 + 提效”按键清单
 
-不同 Linux 发行版安装常用开发工具（如 `gcc`、`cmake`、`git`、`gdb`）只是命令前缀不同，逻辑完全一致：
-
-| 发行版系 | 常见系统 | 更新索引 & 安装软件包 |
+| 分类 | 按键 | 作用 |
 |---|---|---|
-| Debian 系 | Ubuntu、Debian | `sudo apt update && sudo apt install cmake ninja-build` |
-| RedHat 系 | Fedora、Rocky Linux | `sudo dnf install cmake ninja-build` |
-| Arch 系 | Arch Linux | `sudo pacman -S cmake ninja` |
+| **移动** | `h / j / k / l`、`w / b`、`0 / $` | 左下上右、按词跳转、行首/行尾 |
+| **跳转** | `gg` / `G` / `:50` | 文件首行 / 文件末行 / 跳到第 50 行 |
+| **进入编辑** | `i` / `a` / `o` | 光标前插入 / 光标后插入 / 下方新起一行插入 |
+| **删除与复制** | `dd` / `yy` / `p` / `dw` | 剪切整行 / 复制整行 / 粘贴 / 删除一个词 |
+| **撤销与重做** | `u` / `Ctrl + r` | 撤销上一步 / 重做 |
+| **搜索与替换** | `/关键字`（`n`/`N` 切下一个） | 向下搜索；`:%s/旧词/新词/gc` 全文交互替换 |
+| **保存与退出** | `:w` / `:wq` / `:q!` | 保存 / 保存并退出 / **不保存强制退出** |
 
-遇到缺头文件或库文件编译报错时，通常搜对应库名加上 `-dev`（Ubuntu）或 `-devel`（Fedora）后缀安装即可。
+## 常用文件查看、打包与包管理速查
+
+### 查看大文件与实时日志
+- `less app.log`：分页查看大文件（不一次性加载进内存，支持 `/关键词` 搜索、`G` 跳末尾、`q` 退出）；
+- `tail -f app.log`：实时追踪不断增长的日志末尾。
+
+### 压缩与解压（`tar`）
+记住四个字母含义就能一劳永逸：**`c` 创建、`x` 解压、`z` gzip 压缩、`f` 指定文件名**：
+
+```bash
+tar -czvf archive.tar.gz ./project/      # 打包并用 gzip 压缩
+tar -xzvf archive.tar.gz -C ./target/    # 解压到指定目录
+```
+
+### 主流发行版包管理器对照
+
+不同 Linux 发行版安装开发工具和依赖库只是命令前缀不同，核心流程都是“更新软件源索引 → 安装/卸载软件”：
+
+| 发行版系 | 常见系统 | 更新索引 & 安装软件包 | 搜索软件包 |
+|---|---|---|---|
+| **Debian 系** | Ubuntu、Debian | `sudo apt update && sudo apt install gcc cmake git` | `apt search <名>` |
+| **RedHat 系** | Fedora、Rocky Linux | `sudo dnf install gcc cmake git` | `dnf search <名>` |
+| **Arch 系** | Arch Linux | `sudo pacman -Syu gcc cmake git` | `pacman -Ss <名>` |
+
+> 编译 C/C++ 项目时如果报错缺少某个库的头文件（如 `openssl/ssl.h`），通常需要安装对应的开发包，Debian 系后缀为 `-dev`（如 `libssl-dev`），RedHat 系后缀为 `-devel`（如 `openssl-devel`）。
