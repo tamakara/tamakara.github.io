@@ -4,6 +4,7 @@ export const SITE = {
   description: '魂辛カラ的个人博客 — 记录计算机、嵌入式、数学与技术实践。',
   url: 'https://tamakara.top',
   lang: 'zh-CN',
+  banner: '/banner.png',
   createdAt: '2026-07-26T15:33:38+08:00',
   author: {
     name: '魂辛カラ',

@@ -36,8 +36,15 @@ const maxWidthClass = wide ? 'max-w-[86rem]' : 'max-w-[75rem]';
     </script>
   </head>
   <body class="min-h-screen flex flex-col overflow-x-hidden">
-    <!-- 现代纯 CSS 极光 + 微点阵顶部氛围光（替代旧横幅图，清爽通透） -->
-    <div class="ambient-backdrop pointer-events-none fixed inset-x-0 top-0 z-0 h-[26rem] select-none"></div>
+    <!-- 固定氛围背景图 + 柔和渐变遮罩（兼顾氛围感与卡片/目录可读性） -->
+    <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none" aria-hidden="true">
+      <img
+        src={SITE.banner}
+        alt=""
+        class="h-full w-full object-cover object-center opacity-45 dark:opacity-35 scale-[1.02]"
+      />
+      <div class="bg-backdrop-overlay absolute inset-0"></div>
+    </div>
 
     <Header maxWidthClass={maxWidthClass} />
 

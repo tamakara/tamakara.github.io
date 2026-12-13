@@ -105,15 +105,14 @@
   }
 }
 
-/* 现代纯 CSS 极光 + 微点阵顶部氛围背景（零图片体积、亮/暗通透） */
-.ambient-backdrop {
-  background-image:
-    radial-gradient(ellipse 65% 55% at 22% -5%, var(--aurora-1), transparent 70%),
-    radial-gradient(ellipse 55% 48% at 80% 0%, var(--aurora-2), transparent 68%),
-    radial-gradient(var(--dot-color) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
-  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+/* 背景图渐变遮罩：顶部透出氛围图，向下柔和过渡到页面底色，保证全文与卡片清晰可读 */
+.bg-backdrop-overlay {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--page-bg) 32%, transparent) 0%,
+    color-mix(in oklch, var(--page-bg) 72%, transparent) 52%,
+    color-mix(in oklch, var(--page-bg) 92%, transparent) 100%
+  );
 }
 
 /* 通用实体浮动卡片 */

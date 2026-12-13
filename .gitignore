@@ -16,6 +16,3 @@ pnpm-debug.log*
 # OS / Editor
 .DS_Store
 Thumbs.db
-
-# Old blog backup (kept locally for reference)
-_legacy/
