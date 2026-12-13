@@ -7,19 +7,19 @@ tags: [Web, HTTP, REST, 反向代理]
 draft: false
 ---
 
-即便主攻嵌入式软件开发，现在也越来越避不开和 Web 打交道——设备配网网页（ESP32 / 路由器本地管理页）、上位机 Web 控制台、或是调用云端 REST API 做 OTA 升级。这篇把 Web 服务和 HTTP 通信最核心的知识骨架浓缩清楚。
+无论是浏览网页、调用在线接口，还是部署一个前后端分离的应用，底层核心都绕不开 HTTP 协议与 Web 服务架构。本文把 Web 通信最核心的知识骨架梳理清楚。
 
 ## 一次 HTTP 请求长什么样？
 
 HTTP 是纯文本（HTTP/2 之后二进制帧化，但语义不变）的**请求-响应**协议，结构非常直观：
 
 ```http
-POST /api/v1/telemetry HTTP/1.1
-Host: iot.example.com
+POST /api/v1/articles HTTP/1.1
+Host: api.example.com
 Content-Type: application/json
 Authorization: Bearer <token>
 
-{"device_id": "rtu-01", "temp": 26.3}
+{"title": "Hello HTTP", "published": true}
 ```
 
 对应的服务端响应由 **状态行 + 响应头 + 响应体** 组成：
@@ -34,9 +34,9 @@ Content-Type: application/json
 ## 现代前后端分离与 REST API
 
 早期网页靠后端把 HTML 拼好直接返回；现代 Web 普遍采用 **前后端分离**：
-- **前端（浏览器）**：负责界面渲染与交互（静态 HTML/CSS/JS，可以像本博客一样直接托管在 GitHub Pages 或设备 Flash 里）。
-- **后端（API 服务）**：只负责读写数据和业务逻辑，通过 **JSON 格式的 HTTP 接口** 与前端或嵌入式设备通信。
-- **常见接口风格（REST）**：用 URL 表示资源、用 HTTP 方法表示动作——`GET /devices` 查列表、`POST /devices` 新建、`PUT /devices/1` 修改、`DELETE /devices/1` 删除。
+- **前端（浏览器）**：负责界面渲染与交互（静态 HTML/CSS/JS，可直接托管在静态站点平台或 CDN 上）。
+- **后端（API 服务）**：只负责读写数据和业务逻辑，通过 **JSON 格式的 HTTP 接口** 与前端或其他客户端通信。
+- **常见接口风格（REST）**：用 URL 表示资源、用 HTTP 方法表示动作——`GET /articles` 查列表、`POST /articles` 新建、`PUT /articles/1` 修改、`DELETE /articles/1` 删除。
 
 ## 静态服务器与反向代理（Nginx 概念）
 
@@ -46,7 +46,8 @@ Content-Type: application/json
 2. **反向代理与路由分发**：把 `/api/*` 的请求悄悄转发给内网的后端程序，对外统一暴露一个 `80/443` 端口（顺便解决前端跨域 CORS 问题）。
 3. **HTTPS 证书卸载**：在入口统一处理 TLS 加密解密，内部业务程序只需跑明文 HTTP。
 
-## 嵌入式设备对接 HTTP 的小贴士
+## HTTP 接口调试小贴士
 
-- **调试接口**：用 `curl -v` 或 Postman 先把接口测通，再往 MCU 里写代码，能省掉一半排查时间。
-- **内存控制**：MCU 内存小，尽量用流式解析或限制响应体长度（特别是拉取 OTA 固件时，要善用 HTTP 的 `Range: bytes=0-4095` 分片断点续传）。
+- **先用工具测通接口**：联调前先用 `curl -v` 或 Postman 验证请求头、状态码与 JSON 格式，能快速分清是客户端构造有误还是服务端异常。
+- **善用浏览器开发者工具**：按 `F12` 打开 Network 面板，可以直接查看每一次请求的 Header、Payload、响应耗时与跨域（CORS）报错原因。
+- **大文件与断点续传**：下载大文件时可以通过请求头 `Range: bytes=0-4095` 实现分片拉取与断点续传。

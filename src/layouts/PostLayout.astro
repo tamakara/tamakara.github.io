@@ -17,20 +17,24 @@ const { post, headings, prevPost, nextPost } = Astro.props;
 
 const allPosts = await getPublishedPosts();
 const categoryMap = new Map<string, number>();
+const tagMap = new Map<string, number>();
 for (const p of allPosts) {
   categoryMap.set(p.category, (categoryMap.get(p.category) || 0) + 1);
+  for (const t of p.tags) {
+    tagMap.set(t, (tagMap.get(t) || 0) + 1);
+  }
 }
 const categories = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
+const tags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
 ---
 
-<BaseLayout title={post.title} description={post.excerpt} wide={true}>
-  <div class="flex flex-col lg:flex-row lg:gap-5 xl:gap-6">
-    <!-- 超宽屏左侧个人资料与分类栏（与主页保持一致的博客归属感） -->
+<BaseLayout title={post.title} description={post.excerpt}>
+  <div class="flex flex-col-reverse lg:flex-row gap-5">
+    <!-- 左侧个人资料 + 分类 + 标签栏（与主页尺寸、位置、内容完全一致） -->
     <Sidebar
       totalPosts={allPosts.length}
       categories={categories}
-      compact={true}
-      class="hidden xl:block"
+      tags={tags}
     />
 
     <!-- 中间文章正文卡片 -->

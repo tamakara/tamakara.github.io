@@ -23,7 +23,7 @@ function indentClass(depth: number): string {
 ---
 
 {filtered.length > 0 && variant === 'desktop' && (
-  <aside aria-label="文章目录" class="hidden lg:block w-60 shrink-0">
+  <aside aria-label="文章目录" class="hidden xl:block w-58 shrink-0">
     <div class="sticky top-22 card-base p-4">
       <div class="mb-2 flex items-center justify-between px-1 text-xs font-bold tracking-wider text-[var(--text-50)]">
         <span class="flex items-center gap-2 text-[var(--text-90)]">
@@ -57,7 +57,7 @@ function indentClass(depth: number): string {
 )}
 
 {filtered.length > 0 && variant === 'mobile' && (
-  <div class="lg:hidden">
+  <div class="xl:hidden">
     <!-- 1. 文章顶部可折叠内联目录 -->
     <details class="mb-6 rounded-xl border border-[var(--line-divider)] bg-[var(--btn-regular-bg)]/45 overflow-hidden group">
       <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-[var(--text-90)] select-none">

@@ -9,7 +9,7 @@ draft: false
 
 import VimModeDemo from './components/VimModeDemo';
 
-在 Linux 环境下写代码或查串口/系统日志时，很多时候没有图形界面。掌握**重定向与管道**、**高频检索三板斧**和 **Vim 基础操作**，就能从容应对 90% 的日常开发场景。
+在 Linux 命令行下写代码或排查系统日志时，很多时候没有图形界面。掌握**重定向与管道**、**高频检索三板斧**和 **Vim 基础操作**，就能从容应对绝大多数日常开发场景。
 
 ## 输入输出重定向与管道
 
@@ -27,7 +27,7 @@ dmesg | grep -i usb | tail -20 # 管道串联：查内核日志 → 过滤 usb �
 
 - **`grep`（按内容搜代码/日志）**：
   ```bash
-  grep -rn "HAL_UART_IRQHandler" ./Core/   # 递归搜索并显示行号
+  grep -rn "handleRequest" ./src/          # 递归搜索并显示行号
   grep -iE "error|warn" run.log            # 忽略大小写同时匹配多个关键字
   ```
 - **`find`（按文件名/属性找文件）**：
@@ -41,9 +41,9 @@ dmesg | grep -i usb | tail -20 # 管道串联：查内核日志 → 过滤 usb �
   ps aux | awk '{print $2, $11}'           # 只提取第 2 列 PID 和第 11 列命令名
   ```
 
-## Vim：SSH 进开发板时的保命编辑器
+## Vim：终端下的高效编辑器
 
-日常写大项目当然用 VS Code / CLion，但一旦 SSH 连上嵌入式 Linux 开发板改个 `/etc/network/interfaces` 或看一份日志，板子上往往只有 `vi`/`vim`。
+日常写大型项目当然可以用 VS Code 或各类 IDE，但一旦通过 SSH 登录远程 Linux 服务器改个配置文件或查看日志，终端里往往只有 `vi`/`vim`。
 
 Vim 的精髓在于**模式分离**，点一点下面四个模式建立肌肉记忆：
 
@@ -51,11 +51,11 @@ Vim 的精髓在于**模式分离**，点一点下面四个模式建立肌肉记
 
 ## 软件包管理速览
 
-不同 Linux 发行版装开发工具链（如 `gcc`、`cmake`、`gdb`、`openocd`）只是命令前缀不同，逻辑完全一致：
+不同 Linux 发行版安装常用开发工具（如 `gcc`、`cmake`、`git`、`gdb`）只是命令前缀不同，逻辑完全一致：
 
 | 发行版系 | 常见系统 | 更新索引 & 安装软件包 |
 |---|---|---|
-| Debian 系 | Ubuntu、Debian、树莓派 OS | `sudo apt update && sudo apt install cmake ninja-build` |
+| Debian 系 | Ubuntu、Debian | `sudo apt update && sudo apt install cmake ninja-build` |
 | RedHat 系 | Fedora、Rocky Linux | `sudo dnf install cmake ninja-build` |
 | Arch 系 | Arch Linux | `sudo pacman -S cmake ninja` |
 

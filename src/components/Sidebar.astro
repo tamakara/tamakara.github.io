@@ -6,7 +6,6 @@ interface Props {
   categories: [string, number][];
   tags?: [string, number][];
   interactiveFilter?: boolean;
-  compact?: boolean;
   class?: string;
 }
 
@@ -15,18 +14,14 @@ const {
   categories,
   tags = [],
   interactiveFilter = false,
-  compact = false,
   class: extraClass = '',
 } = Astro.props;
-const visibleTags = compact ? [] : tags.slice(0, 18);
+const visibleTags = tags.slice(0, 18);
 ---
 
 <aside
   class:list={[
-    compact
-      ? 'w-full xl:w-[15.5rem] xl:sticky xl:top-22 xl:self-start xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto xl:pb-2 no-scrollbar'
-      : 'w-full lg:w-[17.5rem] lg:sticky lg:top-22 lg:self-start lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:pb-2 no-scrollbar',
-    'shrink-0 space-y-4',
+    'w-full lg:w-[17.5rem] lg:sticky lg:top-22 lg:self-start lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:pb-2 no-scrollbar shrink-0 space-y-4',
     extraClass,
   ]}
 >

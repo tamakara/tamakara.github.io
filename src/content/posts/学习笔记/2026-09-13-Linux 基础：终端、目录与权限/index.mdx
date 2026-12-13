@@ -9,28 +9,28 @@ draft: false
 
 import ChmodCalculatorDemo from './components/ChmodCalculatorDemo';
 
-不管是交叉编译 STM32 固件、调试嵌入式 Linux 开发板，还是远程连一台服务器，推开 Linux 大门最先面对的都是三件事：**终端与 Shell 的关系、目录树里东西都藏在哪、以及为什么动不动就提示 `Permission denied`。**
+刚接触 Linux 时，最先面对的往往是三件基础事：**终端与 Shell 的关系、目录树里各类文件都放在哪、以及为什么动不动就提示 `Permission denied`。**
 
 ## 终端、PTY 与 Shell 的关系
 
 很多人把黑框窗口统称为“终端”或“Shell”，其实它们分工很明确：
 
-- **终端模拟器（Terminal）**：你看到的图形窗口（如 Windows Terminal、VS Code 终端），负责收键盘输入、画屏幕字符。
-- **PTY / TTY**：操作系统内核提供的终端设备接口。串口调试板子时常见 `/dev/ttyUSB0`、`/dev/ttyS0`，SSH 登录则是伪终端 `/dev/pts/0`。
-- **Shell（如 Bash、Zsh）**：真正负责读懂你敲的命令、展开通配符（`*.c`）、处理重定向（`>`、`|`）并启动对应程序的**命令解释器**。
+- **终端模拟器（Terminal）**：你看到的图形窗口（如 Windows Terminal、VS Code 终端），负责接收键盘输入、绘制屏幕字符。
+- **PTY / TTY**：操作系统内核提供的终端设备接口。本机控制台对应 `/dev/tty1`，而图形终端或 SSH 登录分配的是伪终端 `/dev/pts/0`。
+- **Shell（如 Bash、Zsh）**：真正负责解析命令、展开通配符（`*.txt`）、处理重定向（`>`、`|`）并启动对应程序的**命令解释器**。
 
-## 一切皆文件：嵌入式最常打交道的目录
+## 一切皆文件：Linux 核心目录树
 
-Linux 没有 `C:\`、`D:\` 盘符，所有磁盘、串口、GPIO、内核状态都挂载在唯一的根目录 `/` 下：
+Linux 没有 `C:\`、`D:\` 盘符，所有磁盘分区、外设接口与内核状态都挂载在唯一的根目录 `/` 下：
 
-| 目录 | 存放内容 | 嵌入式开发高频场景 |
+| 目录 | 存放内容 | 常见用途 |
 |---|---|---|
-| `/dev` | **设备文件** | 串口 `/dev/ttyUSB0`、I2C `/dev/i2c-1`、块设备 `/dev/mmcblk0` |
-| `/proc` | **内核与进程虚拟文件** | 查 CPU 信息 `/proc/cpuinfo`、内存 `/proc/meminfo`、中断 `/proc/interrupts` |
-| `/sys` | **硬件驱动与总线属性** | 用户态操作 GPIO、PWM、LED（`/sys/class/gpio`） |
-| `/etc` | 系统与服务配置文件 | 网络配置、环境变量、开机启动项 |
-| `/home` & `/root` | 普通用户与管理员家目录 | 存放个人代码仓库与工具链配置 |
-| `/usr` & `/opt` | 用户程序与第三方工具 | 安装交叉编译工具链（如 `arm-none-eabi-gcc`） |
+| `/dev` | **设备文件** | 磁盘分区 `/dev/sda1`、空设备 `/dev/null`、随机数 `/dev/urandom` |
+| `/proc` | **内核与进程虚拟文件** | 查 CPU 信息 `/proc/cpuinfo`、内存 `/proc/meminfo`、运行中进程信息 |
+| `/sys` | **内核与硬件设备属性** | 查看系统总线、网卡与内核参数信息 |
+| `/etc` | 系统与服务配置文件 | 网络配置、环境变量、软件全局配置 |
+| `/home` & `/root` | 普通用户与管理员家目录 | 存放个人代码仓库与用户级配置 |
+| `/usr` & `/opt` | 用户程序与第三方软件 | 安装系统软件包与独立发行软件 |
 | `/tmp` | 临时文件（重启常清空） | 存放构建中间产物与临时日志 |
 
 ### 软链接 vs 硬链接
@@ -49,10 +49,10 @@ Linux 是严格的多用户系统，每个文件都绑定了**所有者（Owner�
 日常高频命令就 4 条：
 
 ```bash
-chmod +x flash.sh            # 给烧录脚本加上可执行权限
-chmod 600 ~/.ssh/id_ed25519  # SSH 私钥必须限制仅自己可读，否则 SSH 拒绝使用
-chown -R $USER:$USER ./build # 把目录归属权改回当前用户
-sudo usermod -aG dialout $USER # 把自己加入 dialout 组，解决打开 /dev/ttyUSB0 没权限
+chmod +x build.sh             # 给脚本加上可执行权限
+chmod 600 ~/.ssh/id_ed25519   # SSH 私钥必须限制仅自己可读，否则 SSH 拒绝使用
+chown -R $USER:$USER ./build  # 把目录归属权改回当前用户
+sudo usermod -aG docker $USER # 把当前用户加入指定用户组（重新登录后生效）
 ```
 
-> **嵌入式开发常见坑**：在 Ubuntu/WSL 下连接 USB 转串口提示 `Permission denied: /dev/ttyUSB0`，不要每次都 `sudo` 跑串口工具，把自己加进 `dialout` 组（重新登录后生效）就能一劳永逸。
+> **常见小贴士**：当执行某个命令或访问特定系统资源提示 `Permission denied` 时，先用 `ls -l` 查看文件的所有者、所属组与权限位，确认是缺少 `x` 执行权限、归属权不对，还是当前用户未加入对应用户组，而不是盲目 `chmod 777`。
