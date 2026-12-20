@@ -69,7 +69,7 @@ export default function VolatileOptimizerLab() {
       if (memValue === 0) {
         setActiveLine(0);
         setMessage(
-          '因为有 volatile 修饰，每轮循环都会老老实实执行 LDR 重新读取内存（当前为 0）。现在点击「外部置 1」再单步执行。'
+          '因为有 volatile 修饰，每轮循环都会执行 LDR 重新读取内存（当前为 0）。现在点击「外部置 1」再单步执行。'
         );
       } else {
         setExited(true);
