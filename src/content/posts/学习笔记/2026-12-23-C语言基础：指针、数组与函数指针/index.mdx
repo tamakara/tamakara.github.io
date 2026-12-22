@@ -1,0 +1,174 @@
+---
+title: C语言基础：指针、数组与函数指针
+published: 2026-12-23T00:27:19+08:00
+updated: 2026-12-23T00:27:19+08:00
+category: 学习笔记
+tags: [C语言, 指针, 内存模型, 类型系统]
+draft: false
+---
+
+import PointerStrideLab from './components/PointerStrideLab';
+import DeclaratorDiagram from './components/DeclaratorDiagram';
+
+指针是 C 语言直接操作内存地址与构建抽象接口的核心机制。围绕指针产生的绝大多数困惑，几乎都集中在四个方面：**指针算术的步长规则、数组名退化的边界、复合声明的优先级解析，以及生命周期错配导致的悬空指针**。理顺类型系统对这四件事的约束，即可准确阅读和编写任意复杂的指针代码。
+
+## 一、指针的本质与指针算术
+
+一个指针变量保存的是某个内存对象的**首地址**，而指针的**类型**（例如 `uint8_t *`、`int *`、`double *`）决定了两件关键事情：
+
+1. **解引用（`*p`）时读取多少字节以及如何解释它们**；
+2. **指针加减整数（`p + n`）时的步长（Stride）**。
+
+按照 ISO/IEC 9899（C11）§6.5.6 的定义：
+
+- **指针加减整数**：若 `p` 指向类型为 `T` 的数组元素，则 `p + n` 的实际字节地址增量为 $n \times \text{sizeof}(T)$，而不是加 $n$ 个字节。
+- **同数组两指针相减**：`p2 - p1` 的结果类型为 `ptrdiff_t`，其值是两个指针之间相隔的**元素个数**，即：
+  $$p_2 - p_1 = \frac{\text{addr}(p_2) - \text{addr}(p_1)}{\text{sizeof}(T)}$$
+
+```c
+uint32_t buf[10];
+uint32_t *p1 = &buf[2];
+uint32_t *p2 = &buf[7];
+
+/* 两者字节地址相差 20 B，但 p2 - p1 按 uint32_t(4 B) 折算，结果为元素个数 5 */
+ptrdiff_t count = p2 - p1; /* count == 5 */
+```
+
+> **关于 `void *`（通用指针）**：`void *` 可无损存放任意对象指针，但因为它不包含目标类型大小，标准 C **禁止对 `void *` 直接解引用或做指针加减**（GCC 的字节步长扩展属于非标准特性，跨编译器时应先转换为 `uint8_t *` 或目标类型指针再运算）。
+
+---
+
+## 二、数组名退化：`a` 与 `&a` 的本质差异
+
+根据 C11 §6.3.2.1，在绝大多数表达式中，类型为“$N$ 个 `T` 组成的数组”的表达式会自动转换为“指向数组首元素的指针（`T *`）”，这称为**数组退化（Array Decay）**。下标运算 `a[i]` 在标准中完全等价于 `*(a + i)`。
+
+但数组退化有两个核心例外（不退化场景）：
+
+1. **作为 `sizeof` 的操作数**：`sizeof(a)` 计算整个数组占用的总字节数，而非指针宽度；
+2. **作为取地址运算符 `&` 的操作数**：`&a` 得到的是**指向整个数组的指针**，类型为 `T (*)[N]`。
+
+虽然在数值上 `a` 与 `&a` 的起始地址完全相同，但它们类型不同、步长不同，执行 `+ 1` 后落点截然不同。可以在下方交互组件中切换表达式观察实际地址变化：
+
+<PointerStrideLab client:visible />
+
+---
+
+## 三、复合声明解析：指针数组、数组指针与函数指针
+
+阅读带 `*`、`[]`、`()` 的复合声明时，核心依据是 C 语言的运算符优先级：**后缀运算符 `[]`（数组）和 `()`（函数调用）的优先级高于前缀 `*`（指针）**。
+
+<DeclaratorDiagram />
+
+### 1. 二维数组与数组指针的配合
+
+二维数组 `int mat[3][4]` 在内存中按行连续存放，其数组名 `mat` 退化后的类型是指向首行的**数组指针 `int (*)[4]`**（而非二级指针 `int **`）：
+
+```c
+void print_matrix(int (*row)[4], size_t rows) {
+    for (size_t i = 0; i < rows; i++) {
+        for (size_t j = 0; j < 4; j++) {
+            /* row + i 每次跨过一整行（4 * sizeof(int) = 16 B） */
+            int val = *(*(row + i) + j); /* 等价于 row[i][j] */
+            (void)val;
+        }
+    }
+}
+```
+
+### 2. 函数指针、回调与绝对地址调用
+
+函数名在表达式中同样会转换为指向该函数入口地址的指针。利用函数指针可以实现**回调注入（依赖反转）**、**表驱动状态机 / 命令分发**以及**接口虚函数表**。实际工程中强烈建议配合 `typedef` 提升可读性：
+
+```c
+typedef int (*binary_op_t)(int, int);
+
+static int add(int a, int b) { return a + b; }
+static int sub(int a, int b) { return a - b; }
+
+/* 函数指针数组：通过索引直接分发，替代冗长的 switch-case */
+static const binary_op_t op_table[2] = { add, sub };
+
+int eval(size_t op_id, int x, int y) {
+    return op_table[op_id](x, y);
+}
+```
+
+在系统底层编程（如引导程序跳转至指定地址执行）中，还会见到将整型绝对地址强制转换为函数指针并调用的写法：
+
+```c
+/* 将绝对地址 0x00100000 强转为“无参无返回值函数指针”并立即调用 */
+((void (*)(void))0x00100000U)();
+```
+
+### 3. 通用解析法：右左法则（Right-Left Rule）
+
+面对多层嵌套的声明，可以从标识符出发，**先向右看（`[]` 或 `()`），再向左看（`*` 与类型名），遇括号则逐层向外展开**。
+
+以标准库 `<signal.h>` 中的经典声明为例：
+
+```c
+void (*signal(int sig, void (*func)(int)))(int);
+```
+
+按右左法则逐层拆解：
+1. 找到标识符 `signal`，向右看是 `(int sig, void (*func)(int))` → `signal` 是一个**函数**，接收一个 `int` 和一个函数指针 `func`；
+2. 向左看是 `*` → 它的**返回值是一个指针**；
+3. 跳出外层括号继续向右看 `(int)`、向左看 `void` → 返回的指针指向一个“接收 `int`、返回 `void` 的函数”。
+
+使用 `typedef` 等价改写后，语义一目了然：
+
+```c
+typedef void (*sighandler_t)(int);
+sighandler_t signal(int sig, sighandler_t func);
+```
+
+---
+
+## 四、指针生命周期与三类典型内存缺陷
+
+指针本身只是地址编号，C 编译器不会自动追踪它所指向的内存是否仍然有效。工程中最常见的三类指针缺陷如下：
+
+| 缺陷类型 | 形成原因 | 典型反例 | 规避措施 |
+|---|---|---|---|
+| **野指针（Wild Pointer）** | 指针变量未初始化，内部是随机栈残留值 | `int *p; *p = 1;` | 声明指针时**一律初始化为 `NULL`** |
+| **悬空指针（Dangling Pointer）** | 指向的对象已被释放（`free`）或已离开作用域销毁（栈帧回收） | ① `free(p);` 后继续解引用<br />② 函数返回局部栈数组地址 | `free(p)` 后立即置 `p = NULL`；**严禁返回非 `static` 局部变量地址** |
+| **内存泄漏（Memory Leak）** | 动态分配的堆内存失去所有引用指针且未释放 | 函数提前 `return` 遗漏 `free(buf)` | 采用单一清理出口（`goto cleanup;`），或在资源受限环境中优先使用静态分配 |
+
+### 高频反例：返回局部栈数组地址
+
+```c
+/* ❌ 严重缺陷：msg 位于当前函数的栈帧中，函数返回后该内存立即失效 */
+char *get_greeting_bad(void) {
+    char msg[] = "Hello";
+    return msg; /* 调用者拿到悬空指针，后续任意函数调用都会覆盖该区域 */
+}
+```
+
+正确的改法有三种，工程中按场景选择：
+
+```c
+/* 方案 1：直接返回只读字符串字面量（位于 .rodata，程序全程有效） */
+const char *get_greeting_ro(void) {
+    return "Hello";
+}
+
+/* 方案 2：由调用方传入缓冲区与容量（可重入、线程安全，工程最推荐） */
+void get_greeting_buf(char *out, size_t out_size) {
+    snprintf(out, out_size, "Hello");
+}
+
+/* 方案 3：加 static 迁至静态存储区（全程有效，但不可重入、非线程安全） */
+const char *get_greeting_static(void) {
+    static const char msg[] = "Hello";
+    return msg;
+}
+```
+
+---
+
+## 参考资料
+
+- [ISO/IEC 9899:2011 (C11) — §6.3.2.1 Lvalues, arrays, and function designators, §6.5.6 Additive operators, §6.7.6 Declarators](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)
+- [cppreference — C Pointer declaration & Pointer arithmetic](https://en.cppreference.com/w/c/language/pointer)
+- [cppreference — C Array to pointer conversion](https://en.cppreference.com/w/c/language/array)
+- [Eli Bendersky — Clockwise / Spiral Rule for C Declarations](https://c-faq.com/decl/spiral.anderson.html)
