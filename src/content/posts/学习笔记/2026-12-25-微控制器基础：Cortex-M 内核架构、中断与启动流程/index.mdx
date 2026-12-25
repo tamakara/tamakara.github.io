@@ -1,0 +1,114 @@
+---
+title: 微控制器基础：Cortex-M 内核架构、中断与启动流程
+published: 2026-12-25T18:20:24+08:00
+updated: 2026-12-25T18:20:24+08:00
+category: 学习笔记
+tags: [微控制器, 计算机体系结构, 中断系统, 编译链接]
+draft: false
+---
+
+import CortexMCoreDiagram from './components/CortexMCoreDiagram';
+import BootSequenceLab from './components/BootSequenceLab';
+
+现代嵌入式系统中，绝大多数 32 位微控制器（MCU）均采用 **Arm Cortex-M** 内核。理解 Arm 内核家族分工、核心寄存器模型、中断向量表与上电启动链路，以及编译链接产物的区别，是阅读芯片参考手册、排查底层崩溃与跨厂商迁移固件的共同基础。
+
+## 一、处理器家族定位与 Cortex-M 代际演进
+
+Arm 公司负责设计处理器内核架构与指令集（ISA），芯片厂商（如 ST、Renesas、NXP、GigaDevice 等）获得内核授权后，在片内集成 Flash、SRAM 与定时器、通信接口等外设，形成完整的微控制器产品。正因内核同源，不同厂商的 Cortex-M 芯片可共用同一套 `arm-none-eabi-gcc` 工具链、SWD 调试接口以及实时操作系统内核移植层。
+
+### 1. Arm 三大处理器系列与芯片类别区分
+
+- **Cortex-A（Application）**：具备完整内存管理单元（MMU）与多级缓存，面向高算力应用处理器，运行 Linux、Android 等通用操作系统。
+- **Cortex-R（Real-Time）**：强调确定性低延迟与高功能安全（支持双核锁步等硬件冗余），用于汽车安全控制、基带与存储控制器。
+- **Cortex-M（Microcontroller）**：无 MMU，针对低功耗、低成本与微秒级确定性中断响应优化，运行裸机固件或轻量 RTOS。
+
+在硬件选型语境中，还常区分 **MCU**（片内集成 CPU、Flash、RAM 与外设，单芯片独立运行）、**MPU**（通常外挂 DDR 与非易失存储，运行 Linux）、**SoC**（集成多核 CPU、GPU/NPU 与多媒体子系统）、**DSP**（硬件针对高速乘加运算优化）与 **FPGA**（可编程硬件逻辑阵列）。
+
+### 2. Cortex-M 家族主要内核对照
+
+| 内核型号 | 架构版本 | 核心特征 | 典型定位 |
+|---|---|---|---|
+| **Cortex-M0 / M0+** | ARMv6-M | 精简指令集、极低功耗、无硬件 FPU | 传感器节点、家电与低成本控制 |
+| **Cortex-M3** | ARMv7-M | 完整 Thumb-2 指令集、无硬件 FPU | 通用工业与常规外设控制 |
+| **Cortex-M4** | ARMv7E-M | 新增**单精度硬件 FPU** 与 DSP SIMD 指令 | 工业控制、电机驱动、基础信号处理 |
+| **Cortex-M7** | ARMv7E-M | 超标量流水线、双精度 FPU、**独立 I-Cache / D-Cache** | 高性能边缘处理、复杂图形与音频 |
+| **Cortex-M33** | ARMv8-M | 带 FPU/DSP，新增 **TrustZone 安全隔离** 与 **硬件栈界检查（`MSPLIM/PSPLIM`）** | 新一代安全联网与车规控制节点 |
+
+---
+
+## 二、Cortex-M 内核寄存器与中断体系
+
+<CortexMCoreDiagram />
+
+### 1. 硬件中断向量表与 `SCB->VTOR`
+
+Cortex-M 的异常处理采用**向量中断**机制：在存储器起始位置按固定偏移排列一张 32 位地址表（**中断向量表，Vector Table**）。其中：
+
+- `+0x00` 存放初始主栈指针值（`_estack`）；
+- `+0x04` 存放复位入口 `Reset_Handler` 地址；
+- `+0x08` 起依次存放 `NMI`、`HardFault`、`SysTick` 以及各片上外设中断服务程序（ISR）的入口地址。
+
+当外部中断触发时，硬件依据中断号直接查表取得 ISR 地址并装入 `PC`，同时自动将 `R0, R1, R2, R3, R12, LR, PC, xPSR` 共 8 个寄存器压入当前栈帧。系统控制块中的 **`SCB->VTOR`** 寄存器指定向量表的基址（默认指向零地址或 Flash 首地址）；若应用程序存放在引导程序之后的高偏移地址，跳转前必须重设 `SCB->VTOR`，否则任何中断仍会索引旧地址导致程序跑飞。
+
+### 2. 抢占优先级、子优先级与尾链优化
+
+NVIC 将中断优先级分为两个维度（数值越小优先级越高）：
+
+- **抢占优先级（Preempt Priority）**：高抢占优先级的中断可以打断正在执行的低抢占优先级中断，形成**中断嵌套**。
+- **子优先级（Subpriority）**：不能打断正在运行的中断，仅在两个抢占优先级相同的中断**同时挂起**时决定执行先后顺序。
+- **尾链（Tail-Chaining）**：当前一个 ISR 退出时若已有另一中断处于挂起态，硬件直接跳过出栈与重新压栈步骤，以极少周期无缝切入下一个 ISR，显著降低中断延迟。
+
+### 3. 临界区保护：`PRIMASK` 与嵌套还原
+
+当主程序与中断共享同一组状态变量时，需要通过关中断建立极短的**临界区**保证读-改-写原子性。标准写法须保存并按原样恢复 `PRIMASK`，避免嵌套调用提前打开外层临界区：
+
+```c
+uint32_t saved = __get_PRIMASK(); /* 保存进入前的中断屏蔽状态 */
+__disable_irq();                  /* 置位 PRIMASK=1，屏蔽普通可屏蔽中断 */
+/* 仅执行几微秒内的原子数据操作，严禁阻塞或长耗时调用 */
+__set_PRIMASK(saved);             /* 按原状恢复，而非无条件 __enable_irq() */
+```
+
+需要明确两点边界：① `PRIMASK` 无法屏蔽 `Reset`、`NMI` 与 `HardFault`；② 关中断期间外设的单次中断会保存在 NVIC 挂起（Pending）位中不会丢失，但若关闭时间过长，同一外设连续触发多次中断会产生覆盖丢失并拖垮系统实时性。
+
+---
+
+## 三、链接脚本、启动汇编与上电到 `main()` 全流程
+
+在进入 C 语言的 `main()` 函数之前，运行环境尚未建立（栈指针未配置、RAM 中为随机值）。这一阶段的准备工作由**链接脚本（`.ld`）**与**启动汇编文件（`startup_xxx.s`）**协作完成：
+
+1. **链接脚本（`.ld`）**：定义目标芯片的 Flash 与 RAM 地址区间，规定 `.isr_vector`、`.text`、`.rodata`、`.data`、`.bss` 的排布位置，并导出 `_estack`、`_sidata`、`_sdata`、`_edata`、`_sbss`、`_ebss` 等边界符号。
+2. **启动汇编（`startup_xxx.s`）**：在 Flash 起始段放置中断向量表，定义默认弱符号（`.weak`）中断兜底函数，并实现复位入口 `Reset_Handler`。
+
+通过下方步进图可以逐阶段查看从上电复位到进入 `main()` 的 6 步完整流程：
+
+<BootSequenceLab client:visible />
+
+### 编译链接四阶段与 `.elf` / `.hex` / `.bin` 产物差异
+
+C 源码经工具链转化为可执行固件经历四个阶段：**预处理（`.c → .i`）→ 编译（`.i → .s`）→ 汇编（`.s → .o`）→ 链接（结合 `.ld` 生成 `.elf`）**。工程中常见的三种镜像格式各有分工：
+
+| 产物格式 | 内容构成 | 核心用途 |
+|---|---|---|
+| **`.elf`** | 机器码 + 完整符号表 + 源码行号与段信息 | 供 GDB 在线调试器及 `addr2line` 崩溃定位使用 |
+| **`.hex`** | Intel HEX ASCII 文本，**自带烧录地址与行校验和** | 供烧录器按地址直接下载，无需额外指定偏移 |
+| **`.bin`** | 纯裸二进制机器码，**无地址元数据**、体积最小 | 适合远程固件升级（OTA）与 Bootloader 烧写（需显式指定目标基址） |
+
+---
+
+## 四、进阶要点：带 D-Cache 内核的 DMA 一致性问题
+
+在不含数据缓存的 Cortex-M0/M3/M4/M33 上，CPU 与 DMA 均直接访问 SRAM，不存在缓存一致性冲突。但在带有 **D-Cache** 的高性能内核（如 Cortex-M7）上，DMA 控制器直接读写物理 SRAM 而不经过 CPU 的 D-Cache，极易引发两类脏数据缺陷：
+
+- **CPU 写入 → DMA 发送**：CPU 写入的数据可能仍滞留在回写（Write-Back）D-Cache 中尚未刷新到 SRAM，DMA 读走的是过期旧值。解决方式是在启动 DMA 前调用 **`SCB_CleanDCache_by_Addr()`** 将缓存刷回 SRAM。
+- **DMA 接收 → CPU 读取**：DMA 已将新数据写入 SRAM，但 CPU 命中 D-Cache 读到了旧副本。解决方式是在读取前调用 **`SCB_InvalidateDCache_by_Addr()`** 使对应缓存行失效，强制从 SRAM 重新加载。
+- **工程推荐方案**：通过硬件 **MPU（内存保护单元）** 直接将 DMA 缓冲区所在的内存区域属性配置为 **Non-Cacheable（不可缓存）**，从根源消除手动维护缓存的遗漏风险。
+
+---
+
+## 参考资料
+
+- [Arm Cortex-M4 Devices Generic User Guide — Processor Core Registers & Exception Model](https://developer.arm.com/documentation/dui0553/latest/)
+- [Arm Cortex-M33 Devices Generic User Guide — TrustZone & Stack Limit Checking](https://developer.arm.com/documentation/100235/latest/)
+- [Arm Application Note AN4839 — Level 1 Cache on Cortex-M7 Processors (DMA Coherency)](https://www.st.com/resource/en/application_note/an4839-level-1-cache-on-stm32f7-series-and-stm32h7-series-stmicroelectronics.pdf)
+- [GNU Linker (`ld`) Official Documentation — Sections & Memory Layout](https://sourceware.org/binutils/docs/ld/)
