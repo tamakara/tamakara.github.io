@@ -1,0 +1,73 @@
+---
+title: RTOS 基础：什么是实时操作系统与多任务调度
+published: 2026-12-25T19:02:10+08:00
+updated: 2026-12-25T19:02:10+08:00
+category: 学习笔记
+tags: [RTOS, 操作系统, 任务调度]
+draft: false
+---
+
+import TaskLifecycleDiagram from './components/TaskLifecycleDiagram';
+
+当单片机只需要闪烁一颗 LED 或读取一个温度传感器时，一个裸机 `while(1)` 循环便足够清晰。但随着业务复杂化——需要同时兼顾高速传感器采集、通信协议栈、屏幕刷新与按键响应——单循环里任何一个耗时步骤都会拖慢整个系统。**RTOS（Real-Time Operating System，实时操作系统）** 正是为了解决复杂并发与确定性响应而引入的轻量级内核。
+
+## 一、什么是“实时”？裸机与 RTOS 的本质差异
+
+初学者最常见的误解是认为“实时操作系统 = 运行速度极快的操作系统”。实际上，**“实时（Real-Time）”的核心含义是“响应时间具有确定性（可预测性）”**——即无论系统当前有多忙，高优先级紧急事件都能在严格规定的截止时间（Deadline）之内得到响应。
+
+| 对比维度 | 裸机前后台架构（Super-Loop） | RTOS 多任务架构（如 FreeRTOS / RT-Thread） |
+|---|---|---|
+| **代码组织方式** | 所有模块平铺在同一个 `while(1)` 循环中依次执行 | 每个独立业务封装为一个无限循环的**任务（Task）** |
+| **响应确定性** | 若某函数阻塞 50 ms，其他模块全部被迫等待 | 高优先级任务就绪即可瞬间**抢占**低优先级任务 |
+| **系统复杂度** | 功能少时极简、零额外 RAM 开销 | 功能繁多时模块高度解耦、易于多人协作维护 |
+
+---
+
+## 二、任务（Task）与四种基本状态
+
+在 RTOS 视角下，每个任务看起来都像是一个独占 CPU 的小型 `main()` 函数（内部通常是一个 `for (;;)` 死循环），内核为每个任务维护一份档案——**任务控制块（TCB，Task Control Block）**，记录它的优先级、当前状态与专属栈顶指针。
+
+虽然单核 MCU 同一时刻物理上只能执行一条指令，但调度器通过极快地在任务之间保存与恢复 CPU 寄存器（称为**上下文切换，Context Switch**），在宏观上营造出“多个任务同时运行”的效果。
+
+<TaskLifecycleDiagram />
+
+### 系统里的特殊任务：空闲任务（Idle Task）
+
+启动调度器后，RTOS 会自动创建一个优先级最低（通常为 `0`）的**空闲任务**。当所有用户业务任务都处于阻塞态等待事件时，CPU 就去执行空闲任务——它既负责后台回收已删除任务的内存，也常在钩子函数中执行低功耗休眠指令以节省电量。
+
+---
+
+## 三、调度策略与上下文切换机制
+
+### 1. 基于优先级的抢占式调度 + 同级时间片轮转
+
+主流 RTOS 默认同时启用两种规则：
+
+- **不同优先级看抢占**：内核永远保证**就绪态中优先级最高的任务运行**。高优先级任务一旦等到数据或定时到期，立即打断正在跑的低优先级任务。
+- **相同优先级看时间片**：多个同优先级任务都就绪时，每个系统时钟节拍（**Tick**，通常由 `SysTick` 每 1 ms 产生一次）轮流切换执行，防止某一任务长期霸占 CPU。
+
+> **为什么高优先级任务一定要主动阻塞？**  
+> 如果一个高优先级任务写成死循环且从不调用延时或等待事件接口，它会永远占据运行态，导致所有比它优先级低的任务完全分不到一丁点 CPU 时间（即**任务饥饿**）。
+
+### 2. 上下文切换与 `PendSV`
+
+在 Arm Cortex-M 芯片上，上下文切换需要保存当前任务的寄存器并切入新任务的独立栈指针（`PSP`）。RTOS 普遍借助优先级最低的 **`PendSV`（可悬起系统调用）** 异常来执行切换：即使有多个硬件外设中断嵌套触发，也等所有硬件中断快速处理完毕后再统一执行一次任务切换，保证外设中断零额外延迟。
+
+---
+
+## 四、相对延时与绝对周期延时
+
+编写周期性执行的任务（例如每 100 ms 采集一次传感器）时，RTOS 通常提供两类阻塞延时接口（以 FreeRTOS 为例）：
+
+| 接口 | 工作方式 | 适用场景 |
+|---|---|---|
+| **相对延时 `vTaskDelay(T)`** | 从调用时刻起休眠 `T` 个 Tick；实际执行周期 = `任务耗时 + T`，时间久了会产生累积漂移 | 常规非严格周期等待（如指示灯闪烁、界面刷新） |
+| **绝对周期延时 `vTaskDelayUntil(&last, T)`** | 记录上次唤醒时刻 `last`，自动扣除本次任务本身消耗的时间，在精确的 `last + T` 时刻唤醒 | 固定频率采样、控制闭环等要求**等周期零漂移**的任务 |
+
+---
+
+## 参考资料
+
+- [FreeRTOS Official Documentation — Fundamentals: Tasks & Scheduling](https://www.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/00-Tasks-and-co-routines)
+- [Mastering the FreeRTOS Real Time Kernel — Task Management](https://www.freertos.org/Documentation/00-Overview)
+- [Arm CMSIS-RTOS2 — Thread Management & Scheduling Concepts](https://arm-software.github.io/CMSIS_5/RTOS2/html/group__CMSIS__RTOS__ThreadMgmt.html)

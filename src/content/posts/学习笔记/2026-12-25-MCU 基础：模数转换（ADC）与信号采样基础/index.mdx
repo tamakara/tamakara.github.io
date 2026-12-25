@@ -1,0 +1,72 @@
+---
+title: MCU 基础：模数转换（ADC）与信号采样基础
+published: 2026-12-25T19:02:07+08:00
+updated: 2026-12-25T19:02:07+08:00
+category: 学习笔记
+tags: [MCU, ADC, 信号处理, 硬件基础]
+draft: false
+---
+
+import AdcSamplingLab from './components/AdcSamplingLab';
+
+微控制器内部只能处理由 `0` 和 `1` 组成的离散数字量，而现实世界中的电压、温度、光强与声音都是连续变化的模拟量。**ADC（Analog-to-Digital Converter，模数转换器）** 就是连接物理世界与数字逻辑的桥梁，负责将连续模拟电压按固定节拍量化为整数编码。
+
+## 一、ADC 的三个核心指标：参考电压、分辨率与采样率
+
+阅读芯片手册中的 ADC 参数时，初学者最先需要抓住以下三个基本指标：
+
+1. **参考电压（$V_{\text{REF}}$）**：规定了 ADC 能测量的电压满量程上限（多数 3.3 V MCU 默认直接以模拟供电 $V_{\text{DDA}} = 3.3\text{ V}$ 作为参考）。输入电压绝不可超过参考电压与芯片耐压上限。
+2. **分辨率（Resolution，位数 $N$）**：表示将 $0 \sim V_{\text{REF}}$ 切分成多少个离散等级。常见 MCU 片内 ADC 为 **12 位**（共 $2^{12} = 4096$ 级，输出整数 `0 ~ 4095`），其最小分辨步长（1 LSB）与电压换算公式为：
+   $$1\text{ LSB} = \frac{V_{\text{REF}}}{2^N - 1}, \qquad V_{\text{in}} = \frac{\text{raw}}{2^N - 1} \times V_{\text{REF}}$$
+   例如 $3.3\text{ V}$ 参考下的 12 位 ADC，$1\text{ LSB} \approx 0.806\text{ mV}$。
+3. **采样率（Sampling Rate，$f_s$）**：每秒采集的样本点数（单位 SPS 或 kSPS / MSPS）。根据**奈奎斯特采样定理**，为了不失真地还原最高频率为 $f_{\max}$ 的信号，采样率必须满足 $f_s > 2 f_{\max}$（工程上通常取 5 ~ 10 倍以上）。
+
+<AdcSamplingLab client:visible />
+
+---
+
+## 二、逐次逼近型（SAR）ADC 与采样保持电路
+
+通用微控制器片内最主流的是 **逐次逼近型（SAR，Successive Approximation Register）ADC**。它的工作分为连续的两步：
+
+1. **采样与保持（Sample and Hold）**：芯片内部闭合模拟开关，让外部电压给一颗内部微小**采样电容（$C_{\text{ADC}}$）**充电；待电容电压稳定后断开开关，把瞬间电压“冻结”保存在电容上。
+2. **逐位比较转换（Conversion）**：内部比较器像使用天平称重一样，从最高有效位（MSB）到最低有效位（LSB）进行二分试探——先与 $\frac{1}{2} V_{\text{REF}}$ 比较确定最高位，再逐步折半逼近，12 位 ADC 经过 12 拍即可得出精确数字码。
+
+### 为什么要注意“采样时间”与多通道串扰？
+
+芯片上往往有十几路模拟引脚，但片内通常只有 1 ~ 3 个 ADC 核心，多通道扫描时所有引脚会**共用同一颗采样电容 $C_{\text{ADC}}$**。
+
+- 采完第 1 路后，采样电容上仍残留着第 1 路的电压；
+- 当模拟开关切换到第 2 路时，若第 2 路接的是**高内阻传感器**（例如 10 kΩ 分压电阻、热敏电阻或悬空引脚），外部电流很小，给电容重新充电较慢；
+- 如果配置的**采样时间（Sampling Time，以 ADC 时钟周期计）**太短，电容尚未充到真实电压就进入转换，读数就会被前一路的残留电压拉偏（即**通道串扰**）。
+
+**通用规避原则**：面对高内阻信号源时，在软件中适当拉长采样周期（如数十至数百个 ADC 时钟周期），硬件上可将未使用的模拟引脚接地或禁用扫描，且采集引脚务必配置为**模拟输入模式**。
+
+---
+
+## 三、单次轮询 vs 定时触发 + DMA 多通道扫描
+
+初学点亮测试时，常采用单次轮询读取单个通道；但在需要同时稳定采集多路信号并做数字滤波的实际应用中，更标准的做法是 **硬件定时器触发 + 多通道扫描 + DMA 自动搬运**：
+
+- **定时器触发**保证采样间隔绝对均匀，不因主程序分支耗时而产生采样率抖动；
+- **DMA 自动搬运**在每路转换结束后立刻将结果从公共数据寄存器搬入内存数组，避免多通道结果互相覆盖，同时零 CPU 轮询开销。
+
+---
+
+## 四、基础软件滤波思路
+
+原始 ADC 采样值往往夹杂着电源纹波与环境高频毛刺，软件端通常需要配合轻量数字滤波平滑读数：
+
+| 滤波方法 | 核心原理 | 适用场景与特点 |
+|---|---|---|
+| **算术平均 / 滑动平均** | 取连续 $N$ 次采样的平均值 | 实现直观、对随机白噪声抑制好；窗口越大越平滑，但需要缓存最近 $N$ 个样本 |
+| **中位值滤波** | 对连续 $N$ 个样本排序取中间值 | 极擅长剔除偶发的尖峰脉冲干扰（如静电/电机启停毛刺） |
+| **一阶低通滤波（IIR）** | $y[n] = \alpha x[n] + (1 - \alpha) y[n-1]$ | 仅占 1 个变量内存、计算极快；$\alpha$ 越小越平滑但响应越慢，需按信号变化快慢权衡选取 |
+
+---
+
+## 参考资料
+
+- [STMicroelectronics AN2834 — How to Get the Best ADC Accuracy in STM32 Microcontrollers](https://www.st.com/resource/en/application_note/an2834-how-to-get-the-best-adc-accuracy-in-stm32-microcontrollers-stmicroelectronics.pdf)
+- [Texas Instruments — Analog Engineer's Pocket Reference (SAR ADC Basics)](https://www.ti.com/seclit/eb/slyw038c/slyw038c.pdf)
+- [Analog Devices — Understanding SAR ADCs: Their Architecture and Comparison with Other ADCs](https://www.analog.com/en/resources/technical-articles/successive-approximation-registers-sar-and-flash-adcs.html)
